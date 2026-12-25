@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 
 @main
-struct VinuApp: App {
+struct PrasamsaApp: App {
     @StateObject private var assistant = Assistant.shared
     @Environment(\.scenePhase) private var phase
 
@@ -20,9 +20,9 @@ struct VinuApp: App {
 }
 
 /// Lets the Action Button open the app and start listening:
-/// Settings > Action Button > Shortcut > Talk to Vinu.
+/// Settings > Action Button > Shortcut > Talk to Prasamsa.
 struct TalkIntent: AppIntent {
-    static let title: LocalizedStringResource = "Talk to Vinu"
+    static let title: LocalizedStringResource = "Talk to Prasamsa"
     static let openAppWhenRun = true
 
     @MainActor
@@ -33,7 +33,7 @@ struct TalkIntent: AppIntent {
     }
 }
 
-struct VinuShortcuts: AppShortcutsProvider {
+struct PrasamsaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TalkIntent(), phrases: ["Talk to \(.applicationName)"],
                     shortTitle: "Talk", systemImageName: "mic.fill")

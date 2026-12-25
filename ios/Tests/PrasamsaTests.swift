@@ -52,6 +52,13 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(try rules().decide("turn off the wifi", reply: #"{"do":"torch","on":false}"#).kind, .unsupported)
     }
 
+    func testTheNameWakesIt() throws {
+        let heard = try rules().wake("Prasamsa, call mummy")
+        XCTAssertTrue(heard.called)
+        XCTAssertEqual(heard.rest, "call mummy")
+        XCTAssertFalse(try rules().wake("call prashanth").called)
+    }
+
     func testContactsAndYes() throws {
         XCTAssertEqual(try rules().matchContacts("రవి", ["Suresh", "Ravi Kumar"]), [1])
         XCTAssertTrue(try rules().isYes("అవును"))
@@ -85,6 +92,21 @@ final class SpeechTests: XCTestCase {
         guard let url = clip("clip_te") else { throw XCTSkip("this Mac has no Telugu voice") }
         let text = try await hear(url)
         XCTAssertTrue(text.contains("అలార") || text.lowercased().contains("alarm"), text)
+    }
+
+    /// Shows how the speech model spells the name, and that the rules still recognise it.
+    @MainActor
+    func testTheNameIsHeard() async throws {
+        let source = try XCTUnwrap(Bundle(for: VoiceDetectorTests.self).url(forResource: "rules", withExtension: "js"))
+        let rules = try Rules(source: String(contentsOf: source, encoding: .utf8))
+        var missed: [String] = []
+        for name in ["te1", "te2", "te3", "en1", "en2", "en3"] {
+            guard let url = clip("name_" + name) else { continue }
+            let text = try await hear(url), result = rules.wake(text)
+            print("HEARD NAME \(name): called=\(result.called) rest=\(result.rest)")
+            if !result.called { missed.append(name + ": " + text) }
+        }
+        XCTAssertEqual(missed, [])
     }
 
     private func clip(_ name: String) -> URL? { Bundle(for: VoiceDetectorTests.self).url(forResource: name, withExtension: "wav") }

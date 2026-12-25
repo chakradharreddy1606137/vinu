@@ -2,7 +2,7 @@ import AVFoundation
 
 /// Part 3: turns recorded speech into text with Shruti Telugu, fully on the phone.
 final class SpeechToText: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "vinu.stt", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "prasamsa.stt", qos: .userInitiated)
     private let model: UnsafeMutableBufferPointer<UInt8>   // the engine reads from this, so it must stay alive
 
     init(modelURL: URL) throws {

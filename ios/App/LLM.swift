@@ -4,7 +4,7 @@ import llama
 /// Part 1 and 2: the brain (Qwen 3.5 2B) running in the llama.cpp engine.
 /// Every call runs on one private queue, because the engine is not thread safe.
 final class LLM: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "vinu.llm", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "prasamsa.llm", qos: .userInitiated)
     private let model: OpaquePointer
     private let context: OpaquePointer
     private let vocab: OpaquePointer

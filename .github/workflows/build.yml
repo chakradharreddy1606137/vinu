@@ -27,6 +27,22 @@ jobs:
           VOICE=$(say -v '?' | grep te_IN | head -1 | sed -E 's/ +te_IN.*//')
           echo "Telugu voice: ${VOICE:-none}"
           if [ -n "$VOICE" ]; then say -v "$VOICE" -o ios/Tests/clip_te.wav --file-format=WAVE --data-format=LEI16@16000 "రేపు పొద్దున ఆరు గంటలకి అలారం పెట్టు"; fi
+      - name: Make clips that call the app by its name
+        run: |
+          clip() { say -v "$2" -o "ios/Tests/name_$1.wav" --file-format=WAVE --data-format=LEI16@16000 "$3"; }
+          TE=$(say -v '?' | grep te_IN | head -1 | sed -E 's/ +te_IN.*//')
+          IN=$(say -v '?' | grep en_IN | head -1 | sed -E 's/ +en_IN.*//')
+          echo "Indian English voice: ${IN:-none}"
+          if [ -n "$TE" ]; then
+            clip te1 "$TE" "ప్రశంస, అమ్మకి కాల్ చెయ్యి"
+            clip te2 "$TE" "ప్రశంస, వాట్సాప్ ఓపెన్ చెయ్యి"
+            clip te3 "$TE" "ప్రశంస"
+          fi
+          if [ -n "$IN" ]; then
+            clip en1 "$IN" "Prashamsa, call mummy"
+            clip en2 "$IN" "Prashamsa, open WhatsApp"
+            clip en3 "$IN" "Prashamsa, open chats"
+          fi
       - name: Make the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Test in the iPhone simulator
@@ -34,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
-          xcodebuild test -project Vinu.xcodeproj -scheme VinuTests -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|Test Case|TEST|BUILD|HEARD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
+          xcodebuild test -project Prasamsa.xcodeproj -scheme PrasamsaTests -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|Test Case|TEST|BUILD|HEARD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
   brain:
     runs-on: macos-26
     timeout-minutes: 30
@@ -68,16 +84,16 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild build -project Vinu.xcodeproj -scheme Vinu -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
-          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Vinu.app Payload/
-          cd Payload/Vinu.app
-          for f in Vinu Info.plist rules.js grammar.gbnf prompt_start.txt prompt_end.txt shruti-telugu.cact NOTICES.txt Frameworks/llama.framework/llama; do
+          xcodebuild build -project Prasamsa.xcodeproj -scheme Prasamsa -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Prasamsa.app Payload/
+          cd Payload/Prasamsa.app
+          for f in Prasamsa Info.plist rules.js grammar.gbnf prompt_start.txt prompt_end.txt shruti-telugu.cact NOTICES.txt Frameworks/llama.framework/llama; do
             [ -s "$f" ] || { echo "::error::missing from the app: $f"; exit 1; }
             ls -lh "$f"
           done
-          cd ../.. && zip -qry Vinu.ipa Payload && ls -lh Vinu.ipa
+          cd ../.. && zip -qry Prasamsa.ipa Payload && ls -lh Prasamsa.ipa
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Vinu-iPhone-app
-          path: ios/Vinu.ipa
+          name: Prasamsa-iPhone-app
+          path: ios/Prasamsa.ipa
           retention-days: 7

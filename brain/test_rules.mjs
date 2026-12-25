@@ -46,6 +46,15 @@ assert.deepEqual(who("dad"), ["Nanna"]);
 assert.deepEqual(who("కిరణ్"), ["Kiran"]);
 assert.deepEqual(who("zzz"), []);
 assert.ok(R.isYes("సరే చెయ్యి") && R.isYes("yes") && !R.isYes("వద్దు") && R.isNo("no") && !R.isNo("yes") && !R.isYes("don't do it"));
+for (const [say, rest] of [["Prasamsa, call mummy", "call mummy"], ["prasamsa open whatsapp", "open whatsapp"], ["ప్రశంస open chats", "open chats"],
+  ["ప్రశంసా అమ్మకి కాల్ చెయ్యి", "అమ్మకి కాల్ చెయ్యి"], ["hey prashamsa torch on", "torch on"], ["pra samsa call ravi", "call ravi"],
+  ["prasansa call ravi", "call ravi"], ["call mummy prasamsa", "call mummy"], ["ప్రసంస", ""], ["Prasamsa!", ""]]) assert.deepEqual({ ...R.wake(say) }, { called: true, rest }, say);
+for (const say of ["call prashanth", "prashanth ki call cheyi", "ప్రశాంత్ కి కాల్ చెయ్యి", "call prasad", "ప్రసాద్ కి ఫోన్ చెయ్యి", "ప్రశ్న ఉంది", "personal message", "open whatsapp", "please switch it off", ""])
+  assert.equal(R.wake(say).called, false, say);
+assert.equal(R.findApp("open chats").id, "whatsapp");
+assert.equal(R.findApp("open chatgpt").id, "chatgpt");
+assert.deepEqual(who("mummy"), ["Mom"]);
+assert.deepEqual(who("మమ్మీ"), ["Mom"]);
 for (const other of ["call suresh", "సురేష్ కి కాల్ చెయ్యి", "సరే సురేష్ కి కాల్ చెయ్యి", "అలారం పెట్టు", "open youtube"]) assert.ok(!R.isYes(other), other);
 for (const yes of ["చెయ్యి", "అవును", "ok do it", "avunu call cheyi"]) assert.ok(R.isYes(yes), yes);
 assert.ok(R.isNo("వద్దు") && R.isNo("cancel it") && !R.isNo("torch aapu"));

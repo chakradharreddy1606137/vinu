@@ -10,7 +10,7 @@ struct MainView: View {
             Group {
                 if assistant.status == .needsModel { ModelView(store: assistant.store) } else { talk }
             }
-            .navigationTitle("Vinu")
+            .navigationTitle("Prasamsa")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -72,6 +72,8 @@ struct MainView: View {
     private var examples: some View {
         VStack(spacing: 8) {
             Text("Try saying").font(.headline)
+            Text("ప్రశంస, అమ్మకి కాల్ చెయ్యి")
+            Text("Prasamsa, open WhatsApp")
             Text("రేపు పొద్దున ఆరు గంటలకి అలారం పెట్టు")
             Text("Remind me at 6 pm to buy milk")
             Text("టార్చ్ ఆన్ చెయ్యి")
@@ -92,7 +94,7 @@ struct MainView: View {
         case .loading: return "Waking up the brain. This takes a little while."
         case .needsModel: return ""
         case .idle: return "Tap to talk"
-        case .listening: return "Listening"
+        case .listening: return "Say \u{201C}Prasamsa\u{201D}, then what you want"
         case .hearing: return "I hear you"
         case .thinking: return "Thinking"
         case .failed(let why): return why
@@ -114,7 +116,7 @@ private struct ModelView: View {
         VStack(spacing: 16) {
             Image(systemName: "brain").font(.system(size: 48))
             Text("One file is needed").font(.title2.bold())
-            Text("The brain is 1.28 GB. Get it once, on Wi-Fi. After that Vinu never needs the internet.")
+            Text("The brain is 1.28 GB. Get it once, on Wi-Fi. After that Prasamsa never needs the internet.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             switch store.state {
             case .checking: ProgressView("Checking the file")

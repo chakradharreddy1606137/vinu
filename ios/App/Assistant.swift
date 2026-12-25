@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 /// Joins the seven parts: ears -> brain -> rules -> your yes -> hands -> mouth.
 @MainActor
@@ -31,11 +32,18 @@ final class Assistant: ObservableObject {
     private var detector = VoiceDetector()
     private var unfinished: String?   // the sentence we asked "What time?" about
     private var busy = false
+    /// After the name, a tap or an answer you can carry on without saying the name again until this moment.
+    private var openUntil = Date.distantPast
+    private var speechBegan = Date.distantPast
+    private static let openFor: TimeInterval = 10
     private var preparing: Task<Void, Never>?
 
     private init() {
         store.onReady = { [weak self] in Task { await self?.load() } }
-        mouth.onChange = { [weak self] talking in self?.detector.appIsTalking = talking }
+        mouth.onChange = { [weak self] talking in
+            self?.detector.appIsTalking = talking
+            if !talking { self?.keepOpen() }
+        }
     }
 
     // MARK: Start
@@ -103,10 +111,14 @@ final class Assistant: ObservableObject {
                     }
                 })
                 micOn = true
+                keepOpen()
+                UIApplication.shared.isIdleTimerDisabled = true // stay awake, so the name is always heard
                 status = .listening
             } catch { add(error.localizedDescription) }
         }
     }
+
+    private func keepOpen() { openUntil = Date().addingTimeInterval(Self.openFor) }
 
     func setBackground(_ hidden: Bool) {
         llm?.paused = hidden
@@ -122,6 +134,7 @@ final class Assistant: ObservableObject {
         microphone.stop()
         mouth.stop()
         micOn = false
+        UIApplication.shared.isIdleTimerDisabled = false
         if !busy, llm != nil { status = .idle }
     }
 
@@ -130,6 +143,7 @@ final class Assistant: ObservableObject {
         for event in detector.feed(samples) {
             switch event {
             case .started:
+                speechBegan = Date()
                 mouth.stop() // you started talking, so the app goes quiet at once
                 if !busy { status = .hearing }
             case .ended(let speech):
@@ -142,8 +156,15 @@ final class Assistant: ObservableObject {
         guard let ears, !busy else { return }
         status = .thinking
         do {
+            let began = speechBegan
             let text = try await ears.text(from: speech)
-            await handle(text)
+            guard let heard = rules?.wake(text) else { return }
+            // Talk that is not meant for the app is dropped here: not shown, not kept.
+            if heard.called || waiting != nil || began < openUntil {
+                if heard.rest.isEmpty {
+                    if heard.called { reply("చెప్పండి, వింటున్నాను.") }
+                } else { await handle(heard.rest) }
+            }
         } catch { add(error.localizedDescription) }
         rest()
     }
@@ -158,7 +179,7 @@ final class Assistant: ObservableObject {
 
     private func handle(_ raw: String) async {
         guard let rules, let llm, !busy else { return }
-        let sentence = rules.clean(raw)
+        let sentence = rules.wake(raw).rest
         guard !sentence.isEmpty else { return }
         busy = true
         defer { busy = false }

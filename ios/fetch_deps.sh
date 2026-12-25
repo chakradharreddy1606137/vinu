@@ -19,7 +19,7 @@ if [ ! -d Vendor/llama.xcframework ]; then
   mv "$(find Vendor/unzipped -type d -name llama.xcframework | head -1)" Vendor/llama.xcframework
 fi
 {
-  echo "Vinu uses: llama.cpp (MIT), Cactus engine and Shruti Telugu by Udgam Labs (Apache-2.0), Qwen3.5 2B (Apache-2.0)."
+  echo "Prasamsa uses: llama.cpp (MIT), Cactus engine and Shruti Telugu by Udgam Labs (Apache-2.0), Qwen3.5 2B (Apache-2.0)."
   echo; curl -fsSL --retry 3 "$SHRUTI/NOTICE"
   echo; curl -fsSL --retry 3 "$SHRUTI/LICENSE"
   echo; curl -fsSL --retry 3 https://raw.githubusercontent.com/ggml-org/llama.cpp/b13709/LICENSE

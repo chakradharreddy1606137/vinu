@@ -103,7 +103,9 @@ var Rules = (function () {
 
   var APPS = [
     ["youtube", "YouTube", "youtube://", "youtube|యూట్యూబ్"],
-    ["whatsapp", "WhatsApp", "whatsapp://", "whatsapp|వాట్సాప్|వాట్సప్|వాట్సాప"],
+    ["chatgpt", "ChatGPT", "chatgpt://", "chatgpt|చాట్జీపీటీ"],
+    ["whatsapp", "WhatsApp", "whatsapp://", "whatsapp|watsapp|వాట్సాప్|వాట్సప్|వాట్సాప|వాట్సప|chats|చాట్స్"],
+    ["messages", "Messages", "sms:", "messages|message|మెసేజ్"],
     ["instagram", "Instagram", "instagram://", "instagram|insta|ఇన్స్టా"],
     ["maps", "Maps", "maps://", "maps|map|మ్యాప్"],
     ["camera", "Camera", "camera://", "camera|కెమెరా|కెమెర"],
@@ -142,7 +144,7 @@ var Rules = (function () {
     return out.replace(/ch/g, "c").replace(/ph|f/g, "p").replace(/w/g, "v").replace(/x/g, "ks").replace(/ee/g, "i")
       .replace(/oo/g, "u").replace(/([kgcjtdbs])h/g, "$1").replace(/([a-z])\1+/g, "$1").trim();
   }
-  var FAMILY = [["amma", "mom", "mother", "mummy", "mum", "mama"], ["nana", "nanna", "dad", "father", "daddy", "papa"],
+  var FAMILY = [["amma", "mom", "mother", "mummy", "mum", "mama", "మమ్మీ", "మమ్మి"], ["nana", "nanna", "dad", "father", "daddy", "papa", "డాడీ", "డాడి"],
     ["aka", "akka", "sister", "sis"], ["ana", "anna", "anaya", "annayya", "brother", "bro"],
     ["celi", "chelli", "celelu"], ["tamudu", "thammudu"]].map(function (g) { return g.map(nameKey); });
 
@@ -266,7 +268,40 @@ var Rules = (function () {
       /చెయ్యి|చేయి|పెట్టు|\b(do it|cheyi|chey|pettu)\b/);
   }
 
-  return { clean: clean, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
+  // The app's name, spoken first or last: "ప్రశంస, అమ్మకి కాల్ చెయ్యి". The speech model may spell it
+  // a little differently each time, so near spellings count. Names like Prashanth must not.
+  function distance(a, b) {
+    var row = [], i, j;
+    for (j = 0; j <= b.length; j++) row[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var corner = row[0];
+      row[0] = i;
+      for (j = 1; j <= b.length; j++) {
+        var above = row[j];
+        row[j] = Math.min(above + 1, row[j - 1] + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1));
+        corner = above;
+      }
+    }
+    return row[b.length];
+  }
+  function isMyName(words) {
+    var key = nameKey(words.join("")).replace(/ /g, "");
+    return /^[pb].*s.*s/.test(key) && Math.min(distance(key, "prasansa"), distance(key, "prasamsa")) <= 2;
+  }
+  // Returns {called, rest}: was the name said, and what is left without it.
+  function wake(sentence) {
+    var words = clean(sentence).split(" ").filter(Boolean);
+    var from = /^(hey|hi|hello|ok|okay|హే|హాయ్|హలో|ఓకే|ఏయ్)[,.!]*$/i.test(words[0] || "") ? 1 : 0;
+    for (var n = 1; n <= 3 && from + n <= words.length; n++) {
+      if (isMyName(words.slice(from, from + n))) {
+        return { called: true, rest: words.slice(from + n).join(" ").replace(/^[\s,.!?:-]+/, "") };
+      }
+    }
+    if (words.length > 1 && isMyName(words.slice(-1))) return { called: true, rest: words.slice(0, -1).join(" ").replace(/[\s,]+$/, "") };
+    return { called: false, rest: words.join(" ") };
+  }
+
+  return { clean: clean, wake: wake, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
     nameKey: nameKey, isYes: isYes, isNo: isNo };
 })();
 if (typeof module !== "undefined") module.exports = Rules;

@@ -1,6 +1,6 @@
-name: Vinu
+name: Prasamsa
 options:
-  bundleIdPrefix: app.vinu
+  bundleIdPrefix: app.prasamsa
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -9,7 +9,7 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  Vinu:
+  Prasamsa:
     type: application
     platform: iOS
     sources:
@@ -28,9 +28,9 @@ targets:
       - sdk: Accelerate.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.vinu.offline
+        PRODUCT_BUNDLE_IDENTIFIER: app.prasamsa.offline
         TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_OBJC_BRIDGING_HEADER: Support/Vinu-Bridging-Header.h
+        SWIFT_OBJC_BRIDGING_HEADER: Support/Prasamsa-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/Vendor/cactus/ios-arm64
         OTHER_LDFLAGS: [-lcactus, -lc++]
@@ -38,7 +38,7 @@ targets:
     info:
       path: Support/Info.plist
       properties:
-        CFBundleDisplayName: Vinu
+        CFBundleDisplayName: Prasamsa
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -46,12 +46,12 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        NSMicrophoneUsageDescription: Vinu listens only while the red button shows. Your voice stays on this phone.
-        NSContactsUsageDescription: Vinu finds the person you ask to call. Contacts stay on this phone.
-        NSRemindersFullAccessUsageDescription: Vinu adds the reminders you ask for.
-        NSAlarmKitUsageDescription: Vinu sets the alarms you ask for.
+        NSMicrophoneUsageDescription: Prasamsa listens only while the red button shows. Your voice stays on this phone.
+        NSContactsUsageDescription: Prasamsa finds the person you ask to call. Contacts stay on this phone.
+        NSRemindersFullAccessUsageDescription: Prasamsa adds the reminders you ask for.
+        NSAlarmKitUsageDescription: Prasamsa sets the alarms you ask for.
   # llama.cpp ships no simulator library, so the tests build the other parts on their own.
-  VinuTests:
+  PrasamsaTests:
     type: bundle.unit-test
     platform: iOS
     sources:
@@ -72,19 +72,19 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
-        SWIFT_OBJC_BRIDGING_HEADER: Support/Vinu-Bridging-Header.h
+        SWIFT_OBJC_BRIDGING_HEADER: Support/Prasamsa-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus
         LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus/ios-sim-arm64
         EXCLUDED_ARCHS: x86_64
         OTHER_LDFLAGS: [-lcactus, -lc++]
 schemes:
-  Vinu:
+  Prasamsa:
     build:
       targets:
-        Vinu: all
-  VinuTests:
+        Prasamsa: all
+  PrasamsaTests:
     build:
       targets:
-        VinuTests: [test]
+        PrasamsaTests: [test]
     test:
-      targets: [VinuTests]
+      targets: [PrasamsaTests]

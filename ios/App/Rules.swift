@@ -58,6 +58,12 @@ final class Rules {
     func isYes(_ sentence: String) -> Bool { call("isYes", [sentence])?.toBool() ?? false }
     func isNo(_ sentence: String) -> Bool { call("isNo", [sentence])?.toBool() ?? false }
 
+    /// Was the app's name said, and what is left of the sentence without it.
+    func wake(_ sentence: String) -> (called: Bool, rest: String) {
+        guard let value = call("wake", [sentence]), value.isObject else { return (false, clean(sentence)) }
+        return (value.forProperty("called")?.toBool() ?? false, value.forProperty("rest")?.toString() ?? "")
+    }
+
     func matchContacts(_ name: String, _ contacts: [String]) -> [Int] {
         (call("matchContacts", [name, contacts])?.toArray() as? [NSNumber])?.map(\.intValue) ?? []
     }
