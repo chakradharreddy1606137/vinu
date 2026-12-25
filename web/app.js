@@ -101,7 +101,14 @@ function mutateLocalState(method, body, query) {
   renderHud();
 }
 
+const isLocalServer = () =>
+  /^(localhost|127\.0\.0\.1|192\.168\.|100\.|10\.|172\.)/.test(location.hostname) || location.hostname.endsWith(".ts.net");
+
 async function apiState(method = "GET", body = null, query = "") {
+  if (!isLocalServer()) {
+    mutateLocalState(method, body, query);
+    return;
+  }
   try {
     const r = await fetch(`./api/state${query}`, {
       method,
@@ -333,6 +340,7 @@ function messageAction(d) {
 }
 
 async function queryBackendAI(sentence, mode) {
+  if (!isLocalServer()) throw new Error("Static host");
   const telugu = !englishOnly() && /[\u0c00-\u0c7f]/.test(sentence);
   const r = await fetch("./api/chat", {
     method: "POST",
@@ -485,11 +493,11 @@ function renderPeople() {
 
 async function refreshDiagnostics() {
   let phoneStatus = "USB check on laptop only";
-  const isLocalHost = /^(localhost|127\.0\.0\.1|192\.168\.|100\.|10\.|172\.)/.test(location.hostname) || location.hostname.endsWith(".ts.net");
+  const isLocalHost = isLocalServer();
   if ($("caCertLink")) $("caCertLink").hidden = !isLocalHost;
   try {
     const [healthRes, phoneRes] = await Promise.all([
-      fetch("./api/health").catch(() => null),
+      isLocalHost ? fetch("./api/health").catch(() => null) : Promise.resolve(null),
       isLocalHost ? fetch("./api/iphone").catch(() => null) : Promise.resolve(null),
     ]);
     if (healthRes?.ok && (healthRes.headers.get("content-type") || "").includes("application/json")) {
@@ -632,12 +640,7 @@ $("loadOfflineBrainBtn").onclick = async () => {
 
 async function init() {
   if (navigator.serviceWorker) {
-    await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
-    await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 4000))]);
-    if (!window.crossOriginIsolated && !sessionStorage.getItem("prasamsa_iso_reload")) {
-      sessionStorage.setItem("prasamsa_iso_reload", "1");
-      return location.reload();
-    }
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   window.speechSynthesis?.getVoices();
   await Promise.all([
@@ -645,6 +648,17 @@ async function init() {
     apiState(),
     refreshDiagnostics(),
   ]);
+  if (isIOS && !ears.shrutiReady) {
+    ears
+      .loadShruti((got, total) => {
+        if (!busy && !ears.on && total) setStatus(`Loading speech engine: ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)} MB`, "idle");
+      })
+      .then(() => {
+        if (!busy && !ears.on) setStatus("Tap the orb and speak", "idle");
+        refreshDiagnostics();
+      })
+      .catch(() => {});
+  }
   if (!OfflineBrain.crashed() && (await offlineBrain.saved().catch(() => false))) {
     offlineBrain.load().then(refreshDiagnostics).catch(() => {});
   }

@@ -1,8 +1,7 @@
 /**
  * On-device iPhone/Browser LLM ("OfflineBrain"): Qwen3.5 0.8B Q4 via wllama WASM.
- * Optional on laptop (which uses Ollama), and enables full offline AI on iPhone Safari.
+ * Loads wllama dynamically only when offline AI is downloaded/used so initial startup stays instant.
  */
-import { Wllama, LoggerWithoutDebug } from "./vendor/wllama/index.js";
 
 export const OFFLINE_MODEL = {
   name: "Qwen3.5 0.8B",
@@ -41,11 +40,14 @@ export class OfflineBrain {
   #end = "";
   #grammar = "";
   #queue = Promise.resolve();
+  #mod = null;
 
   static crashed() { return crashes() >= 2; }
   static forgive() { setCrashes(0); }
 
-  #make() {
+  async #make() {
+    if (!this.#mod) this.#mod = await import("./vendor/wllama/index.js");
+    const { Wllama, LoggerWithoutDebug } = this.#mod;
     const here = (f) => new URL(`vendor/wllama/${f}`, document.baseURI).href;
     const llm = new Wllama({ default: here("wllama.wasm") }, { allowOffline: true, suppressNativeLog: true, logger: LoggerWithoutDebug });
     llm.setCompat({ wasm: here("wllama-compat.wasm") });
@@ -53,12 +55,12 @@ export class OfflineBrain {
   }
 
   async saved() {
-    return (await this.#make().modelManager.getModels()).some((m) => m.url === OFFLINE_MODEL.url);
-  }
-
-  async begun() {
-    const c = this.#make().modelManager.cacheManager;
-    return (await c.getSize(await c.getNameFromURL(OFFLINE_MODEL.url))) > 0;
+    try {
+      const llm = await this.#make();
+      return (await llm.modelManager.getModels()).some((m) => m.url === OFFLINE_MODEL.url);
+    } catch {
+      return false;
+    }
   }
 
   async #get(progress) {
@@ -73,7 +75,8 @@ export class OfflineBrain {
         if (now - last > 30000) stop.abort();
       }, 2000);
       try {
-        return await this.#make().modelManager.getModelOrDownload(OFFLINE_MODEL.url, {
+        const llm = await this.#make();
+        return await llm.modelManager.getModelOrDownload(OFFLINE_MODEL.url, {
           signal: stop.signal,
           progressCallback: ({ loaded, total }) => {
             last = Date.now();
@@ -100,14 +103,14 @@ export class OfflineBrain {
       const opts = { n_ctx: 4096, n_batch: 256, n_ubatch: 64, n_parallel: 2 };
       this.gpu = Boolean(navigator.gpu);
       try {
-        this.#llm = this.#make();
+        this.#llm = await this.#make();
         await this.#llm.loadModel(model, opts);
         await this.#ask("hello");
       } catch (e) {
         if (!this.gpu) throw e;
-        await this.#llm.exit().catch(() => {});
+        await this.#llm?.exit().catch(() => {});
         this.gpu = false;
-        this.#llm = this.#make();
+        this.#llm = await this.#make();
         await this.#llm.loadModel(model, { ...opts, n_gpu_layers: 0 });
         await this.#ask("hello");
       }
@@ -162,6 +165,7 @@ export class OfflineBrain {
   async remove() {
     await this.#llm?.exit();
     this.ready = false;
-    await this.#make().modelManager.clear();
+    const llm = await this.#make();
+    await llm.modelManager.clear();
   }
 }

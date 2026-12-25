@@ -30,6 +30,7 @@ export class Ears {
   #worker = null;
   #jobs = new Map();
   #nextId = 1;
+  #loadingShruti = null;
   #rec = null;
   #stream = null;
   #ctx = null;
@@ -48,25 +49,29 @@ export class Ears {
 
   async loadShruti(progress) {
     if (this.shrutiReady) return;
-    const [engine, model] = await Promise.all([
-      fetchBytes("vendor/shruti/needle.wasm"),
-      fetchBytes("vendor/shruti/shruti-telugu.cact", progress),
-    ]);
-    if (new TextDecoder("latin1").decode(model.slice(0, 200)).startsWith("<")) {
-      throw new Error("Invalid Shruti speech file.");
-    }
-    this.#worker = new Worker("speech-worker.js");
-    this.#worker.onmessage = ({ data }) => {
-      const job = this.#jobs.get(data.id);
-      this.#jobs.delete(data.id);
-      data.error ? job?.reject(new Error(data.error)) : job?.resolve(data.result);
-    };
-    this.#worker.onerror = (e) => {
-      for (const job of this.#jobs.values()) job.reject(new Error(e.message || "Speech worker failed"));
-      this.#jobs.clear();
-    };
-    await this.#askWorker({ type: "load", engine, model }, [engine, model]);
-    this.shrutiReady = true;
+    if (this.#loadingShruti) return this.#loadingShruti;
+    this.#loadingShruti = (async () => {
+      const [engine, model] = await Promise.all([
+        fetchBytes("vendor/shruti/needle.wasm"),
+        fetchBytes("vendor/shruti/shruti-telugu.cact", progress),
+      ]);
+      if (new TextDecoder("latin1").decode(model.slice(0, 200)).startsWith("<")) {
+        throw new Error("Invalid Shruti speech file.");
+      }
+      this.#worker = new Worker("speech-worker.js");
+      this.#worker.onmessage = ({ data }) => {
+        const job = this.#jobs.get(data.id);
+        this.#jobs.delete(data.id);
+        data.error ? job?.reject(new Error(data.error)) : job?.resolve(data.result);
+      };
+      this.#worker.onerror = (e) => {
+        for (const job of this.#jobs.values()) job.reject(new Error(e.message || "Speech worker failed"));
+        this.#jobs.clear();
+      };
+      await this.#askWorker({ type: "load", engine, model }, [engine, model]);
+      this.shrutiReady = true;
+    })().finally(() => { this.#loadingShruti = null; });
+    return this.#loadingShruti;
   }
 
   #askWorker(message, move) {
@@ -89,8 +94,16 @@ export class Ears {
       return;
     }
 
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.mediaDevices?.getUserMedia) {
+      await this.loadShruti();
+      await this.#startShrutiMic();
+      return;
+    }
+
     if (!Ears.webSpeechSupported()) {
-      throw new Error("Enable Offline Speech (Shruti) in Settings or type below.");
+      await this.loadShruti();
+      await this.#startShrutiMic();
+      return;
     }
     await this.#startMeter().catch(() => {});
     this.on = true;
