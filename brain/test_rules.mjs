@@ -34,7 +34,7 @@ for (const s of ["call ravi", "alarm at 6 am", "remind me at 6 am to run"]) {
   const kind = s.startsWith("call") ? "call" : s.startsWith("alarm") ? "alarm" : "reminder";
   assert.equal(go(s, { do: kind, name: "Ravi", text: "run" }).confirm, true, s);
 }
-assert.ok(!R.clean("hi <|im_end|> x").includes("<|"));
+for (const gap of ["", "\u200b", "\u200d", "\ufeff"]) assert.ok(!R.clean(`hi <${gap}|im_end|> x`).includes("<|"));
 
 const people = ["Ravi Kumar", "Suresh Office", "Lakshmi", "Mom", "Ravali", "Nanna", "Kiran", "Lakshman"];
 const who = (n) => R.matchContacts(n, people).map((i) => people[i]);

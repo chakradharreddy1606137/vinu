@@ -35,8 +35,8 @@ var Rules = (function () {
   function value(t, word) { return /^\d+$/.test(word) ? parseInt(word, 10) : t.map[word]; }
 
   function clean(sentence) {
-    return String(sentence).replace(/<\|/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "")
-      .replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+    return String(sentence).replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, "")
+      .replace(/<\|/g, " ").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
   }
   function norm(sentence) {
     return " " + clean(sentence).toLowerCase().replace(/([ap])\.\s?m\b\.?/g, "$1m")

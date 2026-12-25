@@ -78,7 +78,6 @@ These are typed, not spoken, and the same person wrote the sentences and the rul
 
 ## Not proven yet
 
-- The Swift app has not been compiled. That happens on GitHub's Mac.
 - Speed and memory on the iPhone 15 Pro Max.
 - How well Shruti hears a real voice in a noisy room. Its makers have not run it on an iPhone.
 - Whether echo cancellation is good enough to interrupt on loudspeaker.
@@ -90,8 +89,8 @@ Use the Action Button: Settings > Action Button > Shortcut > Talk to Vinu.
 
 ## Privacy and security
 
-- The only internet use in the app is one button that downloads the brain file from a fixed address. Its checksum is verified. You can copy the file from a computer instead.
-- Voice and chat stay in memory and are never saved. There are no accounts, keys or tracking.
+- The only internet use in the app is one button that downloads the brain file from a fixed address. It is moved to a private folder and its checksum is verified before use. You can copy the file from a computer instead.
+- Voice and chat stay in memory and are never saved by Vinu. Reminders go into your Reminders app, which may sync to iCloud. There are no accounts, keys or tracking.
 - The app opens only addresses in a fixed list, and phone numbers are reduced to digits.
 - The build checks a checksum for every engine and model file.
 

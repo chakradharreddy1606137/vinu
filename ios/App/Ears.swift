@@ -31,16 +31,20 @@ final class SpeechToText: @unchecked Sendable {
         }
         struct Reply: Decodable { let text: String }
         let raw = String(cString: out)
-        return (try? JSONDecoder().decode(Reply.self, from: Data(raw.utf8)).text) ?? ""
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: Data(raw.utf8)) else {
+            throw AppError("The speech engine gave an answer I could not read.")
+        }
+        return reply.text
     }
 }
 
 /// The microphone, with the iPhone's echo cancellation on so the app does not hear itself.
 final class Microphone {
     private let engine = AVAudioEngine()
-    private var converter: AVAudioConverter?
+    private var watchers: [NSObjectProtocol] = []
 
-    func start(_ onSamples: @escaping ([Float]) -> Void) throws {
+    /// onStopped runs on the main queue when iOS takes the microphone away, for example for a phone call.
+    func start(_ onSamples: @escaping @Sendable ([Float]) -> Void, onStopped: @escaping @Sendable () -> Void) throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try session.setActive(true)
@@ -52,7 +56,6 @@ final class Microphone {
               let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: source.sampleRate, channels: 1, interleaved: false),
               let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(VoiceDetector.rate), channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: mono, to: target) else { throw AppError("The microphone could not start.") }
-        self.converter = converter
 
         input.installTap(onBus: 0, bufferSize: 2048, format: source) { buffer, _ in
             guard let channel = buffer.floatChannelData?[0],
@@ -76,9 +79,21 @@ final class Microphone {
             input.removeTap(onBus: 0)
             throw error
         }
+        let center = NotificationCenter.default
+        watchers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+                let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                if kind == AVAudioSession.InterruptionType.began.rawValue { onStopped() }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak engine] _ in
+                if engine?.isRunning == false { onStopped() } // for example, Bluetooth was connected
+            }
+        ]
     }
 
     func stop() {
+        watchers.forEach(NotificationCenter.default.removeObserver)
+        watchers = []
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

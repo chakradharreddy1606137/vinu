@@ -14,7 +14,7 @@ struct VinuApp: App {
         }
         .onChange(of: phase) { _, new in
             // iOS does not let an app use the graphics chip or keep listening in the background.
-            if new == .background { assistant.stopListening() }
+            assistant.setBackground(new == .background)
         }
     }
 }

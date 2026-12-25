@@ -21,6 +21,14 @@ final class LLM: @unchecked Sendable {
     private var saved: [UInt8] = []
     private var savedLength: Int32 = 0
 
+    private let lock = NSLock()
+    private var isPaused = false
+    /// iOS refuses graphics work from an app in the background, so an answer in progress must stop.
+    var paused: Bool {
+        get { lock.withLock { isPaused } }
+        set { lock.withLock { isPaused = newValue } }
+    }
+
     private static let contextSize: UInt32 = 2048
     private static let batchSize = 512
 
@@ -119,6 +127,7 @@ final class LLM: @unchecked Sendable {
         var position = first
         guard Int(first) + list.count < Int(Self.contextSize) else { throw AppError("That sentence is too long.") }
         for from in stride(from: 0, to: list.count, by: Self.batchSize) {
+            guard !paused else { throw AppError("Stopped, because the app was closed.") }
             llama_batch_ext_clear(batch)
             for index in from..<min(from + Self.batchSize, list.count) {
                 let slot = llama_batch_ext_add_token(batch, 0, list[index])

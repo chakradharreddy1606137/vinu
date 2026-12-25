@@ -47,6 +47,9 @@ struct MainView: View {
                 Button("\(person.name)  \(person.number)") { assistant.call(person) }.buttonStyle(.bordered)
             }
             Text(label).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if case .failed = assistant.status {
+                Button("Try again") { assistant.retry() }.buttonStyle(.borderedProminent)
+            }
             Button {
                 assistant.micOn ? assistant.stopListening() : assistant.startListening()
             } label: {

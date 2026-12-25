@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Vinu
 
@@ -58,6 +59,12 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(try rules().isYes("call suresh"))
     }
 
+    func testOnlyTheMainNumberIsDialled() {
+        XCTAssertEqual(Hands.dialable("+91 98765-43210"), "+919876543210")
+        XCTAssertEqual(Hands.dialable("040 1234 ext 56"), "0401234")
+        XCTAssertEqual(Hands.dialable("1234,56"), "1234")
+    }
+
     func testTimeBecomesADate() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Kolkata"))
@@ -69,6 +76,20 @@ final class RulesTests: XCTestCase {
 }
 
 final class SpeechTests: XCTestCase {
+    /// The build makes this clip with the Mac's own voice, just before the tests.
+    func testARealSentenceIsHeard() async throws {
+        let clip = Bundle(for: SpeechTests.self).url(forResource: "clip", withExtension: "wav")
+        let file = try AVAudioFile(forReading: try XCTUnwrap(clip))
+        XCTAssertEqual(file.processingFormat.sampleRate, 16_000)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let samples = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        let model = try XCTUnwrap(Bundle.main.url(forResource: "shruti-telugu", withExtension: "cact"))
+        let text = try await SpeechToText(modelURL: model).text(from: samples)
+        print("HEARD:", text)
+        XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
     func testSpeechFileLoadsAndReadsAudio() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "shruti-telugu", withExtension: "cact"))
         let ears = try SpeechToText(modelURL: url)

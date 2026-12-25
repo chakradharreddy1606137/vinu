@@ -93,8 +93,14 @@ final class Hands {
         return rules.matchContacts(name, people.map(\.name)).compactMap { people.indices.contains($0) ? people[$0] : nil }
     }
 
+    /// Plain digits only, without an extension such as "ext 56" or ",56".
+    nonisolated static func dialable(_ number: String) -> String {
+        let main = number.prefix { !",;xX#*".contains($0) }
+        return main.filter { ("0"..."9").contains($0) || $0 == "+" }
+    }
+
     func call(_ person: Person) async throws {
-        let digits = person.number.filter { ("0"..."9").contains($0) || $0 == "+" }
+        let digits = Self.dialable(person.number)
         guard !digits.isEmpty, let url = URL(string: "tel:\(digits)"), await UIApplication.shared.open(url) else {
             throw AppError("The call could not start.")
         }

@@ -8,26 +8,50 @@ import Foundation
 final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
     enum State: Equatable { case checking, missing, downloading(Double), ready, failed(String) }
 
-    static let fileName = "Qwen3.5-2B-Q4_K_M.gguf"
+    nonisolated static let fileName = "Qwen3.5-2B-Q4_K_M.gguf"
     nonisolated static let size: Int64 = 1_280_835_840
     nonisolated static let sha256 = "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
     private static let source = URL(string: "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf")!
-    private static let checkedKey = "checkedModel"
+    nonisolated private static let checkedKey = "checkedModel"
 
     @Published private(set) var state: State = .checking
     var onReady: (() -> Void)?
     private var session: URLSession?
 
+    /// Where a computer can drop the file. Other programs can change it, so it is never loaded from here.
+    nonisolated private static var dropped: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(fileName)
+    }
+    /// Private to the app. The file is moved here first and checked here, then always loaded from here.
     nonisolated static var file: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Qwen3.5-2B-Q4_K_M.gguf")
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(fileName)
+    }
+
+    nonisolated private static func adopt(_ source: URL) throws {
+        UserDefaults.standard.removeObject(forKey: checkedKey) // a new file is always checked again
+        let files = FileManager.default
+        try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if files.fileExists(atPath: file.path) { try files.removeItem(at: file) }
+        try files.moveItem(at: source, to: file)
+        var target = file, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try target.setResourceValues(values)
     }
 
     func check() async {
-        guard Self.sizeOnDisk(Self.file) == Self.size else { state = .missing; return }
+        if Self.sizeOnDisk(Self.dropped) == Self.size {
+            do { try Self.adopt(Self.dropped) } catch { state = .failed(error.localizedDescription); return }
+        }
+        guard Self.sizeOnDisk(Self.file) == Self.size else {
+            UserDefaults.standard.removeObject(forKey: Self.checkedKey)
+            state = .missing
+            return
+        }
         if UserDefaults.standard.string(forKey: Self.checkedKey) != Self.sha256 {
             state = .checking
             guard await Self.isGenuine(Self.file) else {
-                state = .failed("The LLM file is damaged. Delete it and get it again.")
+                state = .failed("The LLM file is damaged. Please get it again.")
+                try? FileManager.default.removeItem(at: Self.file)
                 return
             }
             UserDefaults.standard.set(Self.sha256, forKey: Self.checkedKey)
@@ -79,16 +103,10 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
         do {
             guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200,
                   Self.sizeOnDisk(location) == Self.size else { throw AppError("The download was not complete. Try again.") }
-            var target = Self.file
-            try? FileManager.default.removeItem(at: target)
-            try FileManager.default.moveItem(at: location, to: target)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try target.setResourceValues(values)
+            try Self.adopt(location)
         } catch { problem = error.localizedDescription }
         let message = problem
         Task { @MainActor in
-            UserDefaults.standard.removeObject(forKey: Self.checkedKey)
             if let message { self.state = .failed(message) } else { await self.check() }
         }
     }

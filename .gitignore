@@ -10,3 +10,4 @@ ios/Payload/
 ios/*.ipa
 ios/*.xcodeproj/
 ios/Support/Info.plist
+ios/Tests/clip.wav

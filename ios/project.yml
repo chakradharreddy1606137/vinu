@@ -61,6 +61,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
+        HEADER_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 schemes:
   Vinu:

@@ -18,6 +18,8 @@ final class Assistant: ObservableObject {
     @Published private(set) var waiting: Decision?      // shown with Yes / No buttons
     @Published private(set) var people: [Person] = []   // shown when several contacts match
     @Published private(set) var micOn = false
+    private var callee: Person?   // the real contact the "Call ...?" question is about
+    private var when: Date?       // fixed when we ask, so a yes after midnight does not move it
     let store = ModelStore()
 
     private var rules: Rules?
@@ -91,14 +93,28 @@ final class Assistant: ObservableObject {
             guard !micOn else { return }
             do {
                 detector = VoiceDetector()
-                try microphone.start { samples in
+                try microphone.start({ samples in
                     // The main queue keeps the pieces of sound in order.
                     DispatchQueue.main.async { MainActor.assumeIsolated { Assistant.shared.hear(samples) } }
-                }
+                }, onStopped: {
+                    MainActor.assumeIsolated {
+                        Assistant.shared.stopListening()
+                        Assistant.shared.add("The microphone was interrupted. Tap to talk again.")
+                    }
+                })
                 micOn = true
                 status = .listening
             } catch { add(error.localizedDescription) }
         }
+    }
+
+    func setBackground(_ hidden: Bool) {
+        llm?.paused = hidden
+        if hidden { stopListening() }
+    }
+
+    func retry() {
+        Task { await load() }
     }
 
     func stopListening() {
@@ -163,13 +179,33 @@ final class Assistant: ObservableObject {
                 decision = try rules.decide(full, reply: await llm.answer(full))
             }
             unfinished = decision.kind == .ask ? full : nil
-            if decision.confirm {
+            if decision.kind == .call {
+                try await askToCall(decision, using: rules)
+            } else if decision.confirm {
                 waiting = decision
+                when = decision.time?.date()
                 reply(decision.say)
             } else {
                 await act(decision)
             }
         } catch { reply(error.localizedDescription) }
+    }
+
+    /// Finds the contact first, so the question names the person who will really be called.
+    private func askToCall(_ decision: Decision, using rules: Rules) async throws {
+        let telugu = decision.lang == "te", name = decision.name ?? ""
+        let found = try await hands.find(name, using: rules)
+        if found.isEmpty {
+            reply(telugu ? "\(name) కాంటాక్ట్స్ లో లేరు." : "I can't find \(name) in your contacts.")
+        } else if found.count == 1 {
+            callee = found[0]
+            waiting = decision
+            add(found[0].number)
+            reply(telugu ? "\(found[0].name) కి కాల్ చేయనా?" : "Call \(found[0].name)?")
+        } else {
+            people = Array(found.prefix(6))
+            reply(telugu ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose.")
+        }
     }
 
     func yes() {
@@ -196,7 +232,7 @@ final class Assistant: ObservableObject {
         do {
             switch decision.kind {
             case .alarm, .reminder:
-                guard let date = decision.time?.date(), date > Date() else { throw AppError("That time has already passed.") }
+                guard let date = when, date > Date() else { throw AppError("That time has already passed.") }
                 if decision.kind == .alarm { try await hands.setAlarm(at: date) }
                 else { try await hands.addReminder(decision.text ?? "", at: date) }
                 reply(telugu ? "సరే, పెట్టాను." : "Done.")
@@ -207,14 +243,9 @@ final class Assistant: ObservableObject {
                 guard let app = decision.app else { return }
                 try await hands.open(app)
             case .call:
-                guard let rules, let name = decision.name else { return }
-                let found = try await hands.find(name, using: rules)
-                if found.isEmpty { reply(telugu ? "\(name) కాంటాక్ట్స్ లో లేరు." : "I can't find \(name) in your contacts.") }
-                else if found.count == 1 { try await hands.call(found[0]) }
-                else {
-                    people = Array(found.prefix(6))
-                    reply(telugu ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose.")
-                }
+                guard let person = callee else { return }
+                callee = nil
+                try await hands.call(person)
             case .ask, .chat, .unsupported:
                 reply(decision.say)
             }

@@ -20,6 +20,8 @@ jobs:
         run: node brain/test_rules.mjs
       - name: Get the engines and speech model
         run: sh ios/fetch_deps.sh
+      - name: Make a speech clip for the test
+        run: say -o ios/Tests/clip.wav --file-format=WAVE --data-format=LEI16@16000 "remind me to buy milk tomorrow"
       - name: Make the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Test in the iPhone simulator
@@ -27,7 +29,7 @@ jobs:
         run: |
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
-          xcodebuild test -project Vinu.xcodeproj -scheme Vinu -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: unre|Test Case|TEST|BUILD|failed"
+          xcodebuild test -project Vinu.xcodeproj -scheme Vinu -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: unre|Test Case|TEST|BUILD|HEARD|failed"
       - name: Build for a real iPhone, unsigned
         working-directory: ios
         run: |
