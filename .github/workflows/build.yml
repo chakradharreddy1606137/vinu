@@ -22,6 +22,11 @@ jobs:
         run: node brain/test_rules.mjs
       - name: Make a speech clip for the test
         run: say -o ios/Tests/clip.wav --file-format=WAVE --data-format=LEI16@16000 "remind me to buy milk tomorrow"
+      - name: Make a Telugu clip, if this Mac has a Telugu voice
+        run: |
+          VOICE=$(say -v '?' | grep te_IN | head -1 | sed -E 's/ +te_IN.*//')
+          echo "Telugu voice: ${VOICE:-none}"
+          if [ -n "$VOICE" ]; then say -v "$VOICE" -o ios/Tests/clip_te.wav --file-format=WAVE --data-format=LEI16@16000 "రేపు పొద్దున ఆరు గంటలకి అలారం పెట్టు"; fi
       - name: Make the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Test in the iPhone simulator
@@ -30,6 +35,24 @@ jobs:
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
           xcodebuild test -project Vinu.xcodeproj -scheme VinuTests -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|Test Case|TEST|BUILD|HEARD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
+  brain:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the engine and the LLM
+        run: |
+          curl -fsSL --retry 3 -o model.gguf https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf &
+          sh ios/fetch_deps.sh
+          wait
+          echo "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223  model.gguf" | shasum -a 256 -c -
+      - name: Ask the app's own LLM code
+        run: |
+          F=$(dirname "$(find ios/Vendor/llama.xcframework -type d -name llama.framework -path '*macos*' | head -1)")
+          swiftc -O -swift-version 5 -F "$F" -framework llama -Xlinker -rpath -Xlinker "$PWD/$F" ios/App/AppError.swift ios/App/LLM.swift ios/BrainCheck/main.swift -o check
+          ./check model.gguf brain 2>/dev/null
   app:
     runs-on: macos-26
     timeout-minutes: 30
@@ -47,7 +70,12 @@ jobs:
           set -o pipefail
           xcodebuild build -project Vinu.xcodeproj -scheme Vinu -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD|failed" | sed -E 's/^([^ ]+):([0-9]+):[0-9]+: error: (.*)$/::error file=\1,line=\2::\3/' | awk '!seen[$0]++'
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Vinu.app Payload/
-          zip -qry Vinu.ipa Payload && ls -lh Vinu.ipa
+          cd Payload/Vinu.app
+          for f in Vinu Info.plist rules.js grammar.gbnf prompt_start.txt prompt_end.txt shruti-telugu.cact NOTICES.txt Frameworks/llama.framework/llama; do
+            [ -s "$f" ] || { echo "::error::missing from the app: $f"; exit 1; }
+            ls -lh "$f"
+          done
+          cd ../.. && zip -qry Vinu.ipa Payload && ls -lh Vinu.ipa
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Vinu-iPhone-app

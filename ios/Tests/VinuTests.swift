@@ -77,16 +77,29 @@ final class RulesTests: XCTestCase {
 final class SpeechTests: XCTestCase {
     /// The build makes this clip with the Mac's own voice, just before the tests.
     func testARealSentenceIsHeard() async throws {
-        let clip = Bundle(for: VoiceDetectorTests.self).url(forResource: "clip", withExtension: "wav")
-        let file = try AVAudioFile(forReading: try XCTUnwrap(clip))
+        let text = try await hear(XCTUnwrap(clip("clip")))
+        XCTAssertTrue(text.lowercased().contains("milk"), text)
+    }
+
+    func testATeluguSentenceIsHeard() async throws {
+        guard let url = clip("clip_te") else { throw XCTSkip("this Mac has no Telugu voice") }
+        let text = try await hear(url)
+        XCTAssertTrue(text.contains("అలార") || text.lowercased().contains("alarm"), text)
+    }
+
+    private func clip(_ name: String) -> URL? { Bundle(for: VoiceDetectorTests.self).url(forResource: name, withExtension: "wav") }
+
+    private func hear(_ url: URL) async throws -> String {
+        let file = try AVAudioFile(forReading: url)
         XCTAssertEqual(file.processingFormat.sampleRate, 16_000)
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
         try file.read(into: buffer)
         let samples = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
         let model = try XCTUnwrap(Bundle(for: VoiceDetectorTests.self).url(forResource: "shruti-telugu", withExtension: "cact"))
-        let text = try await SpeechToText(modelURL: model).text(from: samples)
-        print("HEARD:", text)
-        XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty)
+        let ears = try SpeechToText(modelURL: model), began = Date()
+        let text = try await ears.text(from: samples)
+        print("HEARD:", text, "| took", -began.timeIntervalSinceNow, "s for", Double(samples.count) / 16_000, "s of sound")
+        return text
     }
 
     func testSpeechFileLoadsAndReadsAudio() async throws {
