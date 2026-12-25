@@ -1,0 +1,17 @@
+{
+  "name": "Prasamsa",
+  "short_name": "Prasamsa",
+  "description": "Bilingual English + Telugu voice assistant alternative to Siri",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0d0b16",
+  "theme_color": "#0d0b16",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

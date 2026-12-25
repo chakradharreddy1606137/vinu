@@ -1,0 +1,8 @@
+root ::= "{\"do\":\"" ( alarm | reminder | torch | open | call | chat )
+alarm ::= "alarm\"}"
+reminder ::= "reminder\",\"text\":" string "}"
+torch ::= "torch\",\"on\":" ( "true" | "false" ) "}"
+open ::= "open\",\"app\":" string "}"
+call ::= "call\",\"name\":" string "}"
+chat ::= "chat\",\"reply\":" string "}"
+string ::= "\"" [^"\\\x00-\x1F\x7F]{1,200} "\""
