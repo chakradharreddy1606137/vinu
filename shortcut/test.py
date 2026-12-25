@@ -303,6 +303,7 @@ check("a damaged saved copy: the built-in rules", run("open YouTube", phone=phon
 
 # The home screen app sends a sentence: nothing is listened to.
 check("sent: set up", run(sent="set up", phone=Phone(LIVE)), ["contacts", "say Thank you. I can use your contacts and your phone now."])
+check("sent: settings", run(sent="open settings"), ["app Settings"])
 check("sent: call", run(sent="call mummy"), ["say Calling Amma.", "call +91 98765 43210"])
 check("sent: message", run(sent="message Ravi saying I'll be late & sorry"), ["say Opening WhatsApp for Ravi Kumar.", WA + "919876500001&text=I'll be late & sorry"])
 check("sent: chat", run(sent="open chat with Ravi"), ["say Opening WhatsApp for Ravi Kumar.", WA + "919876500001&text="])

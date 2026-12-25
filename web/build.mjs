@@ -37,6 +37,10 @@ const unpack = (tgz, file, to) => {
   cpSync(join(vendor, "package", file), join(site, "vendor", "wllama", to));
 };
 unpack("wllama.tgz", "esm/index.js", "index.js");
+// iPhone closes a page in the background without warning. Remember the download every 32 MB, not every 256 MB.
+const lib = join(site, "vendor", "wllama", "index.js"), code = readFileSync(lib, "utf8"), often = code.replace("savePrefixEvery: 256 * 1024 * 1024", "savePrefixEvery: 32 * 1024 * 1024");
+if (often === code) throw new Error("wllama changed: savePrefixEvery was not found");
+writeFileSync(lib, often);
 unpack("wllama.tgz", "esm/wasm/wllama.wasm", "wllama.wasm");
 unpack("compat.tgz", "wasm/wllama.wasm", "wllama-compat.wasm"); // the build iPhone Safari needs
 rmSync(join(vendor, "package"), { recursive: true });

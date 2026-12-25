@@ -31,9 +31,30 @@ export class Brain {
     return llm;
   }
   async saved() { return (await this.#make().modelManager.getModels()).some((m) => m.url === MODEL.url); }
+  // Was the download started earlier? Then it can go on from there.
+  async begun() { const c = this.#make().modelManager.cacheManager; return await c.getSize(await c.getNameFromURL(MODEL.url)) > 0; }
+  // iPhone cuts the connection when you leave the app, sometimes without telling the page. No bytes for 30 seconds: connect again.
+  async #get(progress) {
+    for (let most = 0, tries = 0; ;) {
+      const stop = new AbortController();
+      let last = Date.now(), tick = last;
+      const timer = setInterval(() => { const now = Date.now(); if (document.hidden || now - tick > 10000) last = now; tick = now; if (now - last > 30000) stop.abort(); }, 2000);
+      try {
+        return await this.#make().modelManager.getModelOrDownload(MODEL.url, { signal: stop.signal, progressCallback: ({ loaded, total }) => {
+          last = Date.now();
+          if (loaded > most) { most = loaded; tries = 0; }
+          progress?.(loaded, total);
+        } });
+      } catch (e) {
+        // The second case: the page before a reload still holds the file for a moment.
+        if (!(stop.signal.aborted || e.name === "NoModificationAllowedError") || ++tries > 3) throw e;
+        await new Promise((r) => setTimeout(r, 2000));
+      } finally { clearInterval(timer); }
+    }
+  }
   async load(progress) {
     // Get the file first: closing the app during the download is not a crash.
-    const model = await this.#make().modelManager.getModelOrDownload(MODEL.url, { progressCallback: ({ loaded, total }) => progress?.(loaded, total) });
+    const model = await this.#get(progress);
     progress?.(1, 1);
     starting = true;
     if (!document.hidden) count(crashes() + 1);

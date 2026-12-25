@@ -161,11 +161,26 @@ function message(d) {
 
 // Contacts and phone controls: one tap adds the shortcut, one more lets iPhone ask for all access. Nothing else to set.
 function allow() {
-  const added = setting("helper") === "added";
-  const go = added ? goLink(phone("set up", "Finish: allow access")) : el("a", { href: ADD_HELPER, className: "go", textContent: "Allow contacts and phone controls" });
-  go.addEventListener("click", () => { setting("helper", added ? "ready" : "added"); if (added) card(); });
-  return go;
+  const step = (text, url, next, className = "go") => { const a = el("a", { href: url, textContent: text, className }); a.addEventListener("click", () => { setting("helper", next); if (next === "ready") outside(); }); return a; };
+  if (setting("helper") !== "added") return card(step("Allow contacts and phone controls", ADD_HELPER, "added"));
+  card(step("Finish: allow access", phone("set up").url, "ready"), step("I did not add the shortcut yet", ADD_HELPER, "added", "quiet"));
 }
+// iPhone gives a web app no ear once it is closed. Its own Vocal Shortcuts has one, and only the user can teach it their voice.
+function outside() {
+  const li = (text) => el("li", { textContent: text });
+  const done = (text) => button(text, () => { setting("outside", "done"); card(); showBrain(); }, "quiet");
+  card(el("div", { className: "steps" }, el("strong", { textContent: "Call me from any screen" }),
+    el("ol", {}, li("Tap Open Settings. Go to Accessibility, then Vocal Shortcuts."), li("Tap Set Up (or Add Action) and choose “input”."), li("Type Prasamsa, and say it three times."))),
+    goLink(phone("open settings", "Open Settings")), done("Done"));
+  showBrain();
+}
+// What is still missing, one thing at a time.
+function nextStep() {
+  if (inSafari) card(el("p", { textContent: "To keep Prasamsa on your phone: tap Share, then Add to Home Screen." }));
+  else if (setting("helper") !== "ready") allow();
+  else if (setting("outside") !== "done") outside();
+}
+const allowAgain = () => { setting("helper", "added"); allow(); }; // it is on the phone already, so it is not added twice
 function cancel() { const te = waiting?.lang === "te"; waiting = null; card(); reply(te ? "సరే, వదిలేశాను." : "Okay, cancelled."); }
 
 // A real link always stays on the screen: iPhone may refuse to leave the page unless you tap.
@@ -175,7 +190,7 @@ function act(d) {
   if (["ask", "chat", "unsupported"].includes(d.do)) { card(); return reply(d.say); }
   const link = linkFor(d);
   if (link.error) { card(); return reply(link.error); }
-  if (link.helper && setting("helper") !== "ready") { card(allow()); return reply(setting("helper") === "added" ? "One more tap, then say it again." : "Please allow it once. Tap the button, then Add Shortcut, and come back here."); }
+  if (link.helper && setting("helper") !== "ready") { allow(); return reply(setting("helper") === "added" ? "One more tap, then say it again." : "Please allow it once. Tap the button, then Add Shortcut, and come back here."); }
   const go = goLink(link), app = d.via === "sms" ? "Messages" : "WhatsApp";
   card(go);
   openUntil = 0; // done: say the name again for the next thing
@@ -185,7 +200,7 @@ function act(d) {
   setTimeout(() => {
     if (document.hidden || !go.isConnected) return;
     add("If nothing opened, tap the button below.");
-    if (link.helper) card(go, button("Allow access again", () => { setting("helper", "no"); card(allow()); }));
+    if (link.helper) card(go, button("Allow access again", allowAgain));
   }, 3000);
 }
 
@@ -220,7 +235,7 @@ $("flower").onclick = () => ears.on ? hush() : listen();
 $("say").onsubmit = (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; mouth.unlock(); handle(t); };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { forget(); const again = wantMic; ears.stop(); mouth.stop(); wantMic = again; } // iPhone does not let a hidden page listen
-  else { if (setting("helper") === "added") card(allow()); if (wantMic) listen(); else rest(); }
+  else { if (setting("helper") === "added") allow(); goOn(); if (wantMic) listen(); else rest(); }
 });
 (function pulse() { document.documentElement.style.setProperty("--level", ears.on ? Math.min(1, ears.detector.level * 12).toFixed(2) : 0); requestAnimationFrame(pulse); })();
 
@@ -247,7 +262,8 @@ $("vcf").onchange = async (e) => {
   $("pnote").textContent = found.length ? `${found.length} people added. They stay on this phone.` : "No phone numbers found in that file.";
   e.target.value = ""; showPeople();
 };
-$("again").onclick = () => { setting("helper", "no"); $("settings").close(); card(allow()); };
+$("again").onclick = () => { $("settings").close(); allowAgain(); };
+$("teach").onclick = () => { $("settings").close(); if (setting("helper") === "ready") outside(); else allow(); };
 $("type").onclick = () => { $("say").hidden = !$("say").hidden; if (!$("say").hidden) $("text").focus(); };
 $("speak").value = english() ? "english" : "same";
 $("speak").onchange = (e) => setting("speak", e.target.value);
@@ -256,19 +272,38 @@ $("askcall").onchange = (e) => setting("askcall", e.target.checked ? "1" : "0");
 $("auto").checked = setting("auto") !== "0";
 $("auto").onchange = (e) => setting("auto", e.target.checked ? "1" : "0");
 
-function showBrain(text) {
-  $("braintext").textContent = text || (brain.ready ? `${MODEL.name} is on. It handles unusual sentences.`
+let loading = "", part = null, stopped = ""; // what the LLM is doing now, how much of it is here, why it stopped
+function showBrain() {
+  $("braintext").textContent = loading || stopped || (brain.ready ? `${MODEL.name} is on. It handles unusual sentences.`
     : Brain.crashed() ? "Safari ran out of memory with the LLM last time, so it is off. Plain commands still work."
     : `Plain commands work without it. For unusual sentences you can add ${MODEL.name} (${MODEL.mb} MB, once, on Wi-Fi).`);
-  $("brainget").hidden = brain.ready || !!text;
-  if (text && $("getbrain")) $("getbrain").textContent = text;
-  $("brainget").textContent = Brain.crashed() ? "Try again" : "Add the LLM";
+  $("brainget").hidden = brain.ready || !!loading;
+  $("brainget").textContent = stopped ? "Continue" : Brain.crashed() ? "Try again" : "Add the LLM";
+  $("getting").hidden = !loading; $("gettext").textContent = loading;
+  if (part === null) $("getbar").removeAttribute("value"); else $("getbar").value = part;
+  // One thing at a time: first the access, then the LLM.
+  $("getbrain").hidden = inSafari || brain.ready || !!loading || Brain.crashed() || !(stopped || setting("helper") === "ready" && setting("outside") === "done");
+  $("getbrain").textContent = stopped ? "Continue the LLM download" : `Add my LLM, so we can talk (${MODEL.mb} MB, once, on Wi-Fi)`;
 }
 async function loadBrain() {
-  showBrain("Starting…");
-  try { await brain.load((got, total) => showBrain(got < total ? `Getting the LLM: ${mb(got)} of ${mb(total)}. Keep this page open.` : "Starting the LLM…")); showBrain(); }
-  catch (e) { showBrain(); $("braintext").textContent = "The LLM could not start: " + e.message; }
+  if (loading || brain.ready) return;
+  const show = (text, p = null) => { loading = text; part = p; showBrain(); };
+  stopped = ""; show("Starting the LLM…");
+  const had = await brain.saved().catch(() => false);
+  try {
+    await brain.load((got, total) => got < total ? show(`Getting my LLM: ${mb(got)} of ${mb(total)}. If you leave, it goes on when you come back.`, got / total) : show("Starting the LLM…"));
+    show("");
+    if (!had && !busy) reply("I am ready. Talk to me.");
+  } catch (e) {
+    const here = had || await brain.saved().catch(() => false);
+    stopped = here ? "" : e.name === "QuotaExceededError" ? "The iPhone does not have enough free space for the LLM." : "The LLM download stopped. What is already here is kept.";
+    show("");
+    if (here) $("braintext").textContent = "The LLM could not start: " + e.message;
+  }
 }
+const goOn = () => { if (stopped && !document.hidden && navigator.onLine) loadBrain(); };
+window.addEventListener("online", goOn);
+$("getbrain").onclick = loadBrain;
 $("brainget").onclick = () => { Brain.forgive(); loadBrain(); };
 
 // What this phone can do, so a problem can be found without a computer.
@@ -303,16 +338,10 @@ async function start() {
   catch (e) { return status(e.message + " Check the internet and open again.", "idle"); }
   $("flower").disabled = false;
   rest();
-  const buttons = setting("helper") === "ready" ? [] : [allow()];
-  if (!Brain.crashed()) {
-    if (await brain.saved().catch(() => false)) loadBrain();
-    else {
-      const get = button(`Add my LLM, so we can talk (${MODEL.mb} MB, once, on Wi-Fi)`, async () => { get.disabled = true; await loadBrain(); if (get.isConnected) { get.remove(); $("card").hidden = !$("card").children.length; } if (brain.ready) reply("I am ready. Talk to me."); });
-      get.id = "getbrain"; buttons.push(get);
-    }
-  }
+  if (!Brain.crashed() && (await brain.saved().catch(() => false) || !inSafari && await brain.begun().catch(() => false))) loadBrain();
   // The home screen app keeps its own data, so in Safari the only useful step is to put it there.
-  card(...(inSafari ? [el("p", { textContent: "To keep Prasamsa on your phone: tap Share, then Add to Home Screen." })] : buttons));
+  nextStep();
+  showBrain();
   if (setting("auto") !== "0") listen();
 }
 export { ears, mouth, brain, think, heard };

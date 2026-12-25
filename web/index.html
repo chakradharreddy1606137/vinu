@@ -23,7 +23,9 @@
   <ol id="lines" aria-live="polite"></ol>
 </main>
 <footer>
+  <div id="getting" role="status" hidden><p id="gettext"></p><progress id="getbar" max="1" aria-label="LLM download"></progress></div>
   <div id="card" hidden></div>
+  <button id="getbrain" type="button" hidden></button>
   <button id="type" type="button">Type instead</button>
   <form id="say" hidden><input id="text" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Or type it here" aria-label="Type a request"><button>Send</button></form>
 </footer>
@@ -60,7 +62,8 @@
   </section>
   <section>
     <h3>Saying “Prasamsa” from any screen</h3>
-    <p>iPhone lets only you switch this on: Settings, Accessibility, Vocal Shortcuts. Choose “input”, type Prasamsa, say it three times.</p>
+    <p>It works when the app is closed or the phone is locked. iPhone needs to learn your voice once.</p>
+    <button id="teach" type="button">Set it up</button>
   </section>
   <section>
     <h3>Phone check</h3>
