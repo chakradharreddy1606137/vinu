@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  numberIn,
   clean,
   decide,
   findApp,
@@ -16,6 +17,7 @@ import {
   nearest,
   parseTime,
   parseTimer,
+  placeIn,
   respell,
   wake,
 } from "../web/nlu.js";
@@ -109,4 +111,48 @@ test("echo, yes/no, stop, and mayAct safety checks", () => {
   assert.equal(mayAct("tell me a joke"), false);
   assert.equal(mayAct("call dad"), true);
   assert.equal(clean("  hi\u200b there  "), "hi there");
+});
+
+test("whatsapp messages: the right person and the right words", () => {
+  const people = [{ name: "Amma" }, { name: "Ravi Kumar" }];
+  const wa = (name, text) => ({ name, text, via: "whatsapp", chat: false });
+  for (const [say, want] of [
+    ["send whatsapp to amma saying I am late", wa("amma", "I am late")],
+    ["send a whatsapp message to amma saying I am late", wa("amma", "I am late")],
+    ["whatsapp amma I am late", wa("amma", "I am late")],
+    ["tell amma on whatsapp that I am late", wa("amma", "I am late")],
+    ["amma ki whatsapp lo late avutundi ani cheppu", wa("amma", "late avutundi")],
+    ["అమ్మకి వాట్సాప్ లో లేట్ అవుతుంది అని పంపు", wa("అమ్మ", "లేట్ అవుతుంది")],
+  ]) {
+    const got = messageIn(say, people.map((p) => p.name));
+    assert.ok(got, say);
+    assert.deepEqual({ ...got, name: got.name.toLowerCase(), chat: Boolean(got.chat) }, want, say);
+  }
+});
+
+test("Google Maps is not Apple Maps", () => {
+  assert.equal(findApp("open google maps").url, "comgooglemaps://");
+  assert.equal(findApp("గూగుల్ మ్యాప్స్ తెరువు").title, "Google Maps");
+  assert.equal(findApp("open maps").url, "maps://");
+});
+
+test("the place in a request for directions", () => {
+  assert.equal(placeIn("navigate to charminar"), "charminar");
+  assert.equal(placeIn("take me to the airport on google maps"), "airport");
+  assert.equal(placeIn("directions to Hitech City"), "Hitech City");
+  assert.equal(placeIn("charminar ki daari chupinchu"), "charminar");
+  assert.equal(placeIn("చార్మినార్‌కి దారి చూపించు").replace(/\u200c/g, ""), "చార్మినార్");
+  for (const no of ["take me to my notes", "take me to youtube", "open google maps", "call amma"]) assert.equal(placeIn(no), null, no);
+});
+
+test("a phone number can be called directly", () => {
+  for (const [said, digits] of [["call 9876543210", "9876543210"], ["call 98765 43210", "9876543210"], ["dial 100", "100"],
+    ["call +91 98765 43210", "+919876543210"], ["call +91 987 654 3210", "+919876543210"], ["9876543210 కి కాల్ చెయ్", "9876543210"]]) {
+    const d = decide(said, guess(said), { hour: 21, minute: 0 }, true, []);
+    assert.equal(d.do, "call", said + " " + JSON.stringify(d));
+    assert.equal(numberIn(d.name), digits, said);
+  }
+  // A number that was never said must not be called.
+  assert.notEqual(decide("call amma", { do: "call", name: "9876543210" }, { hour: 21, minute: 0 }, true, []).name, "9876543210");
+  for (const no of ["amma", "12", "", "ravi 2", "1234567890123456"]) assert.equal(numberIn(no), null, no);
 });

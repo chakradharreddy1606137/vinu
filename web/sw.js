@@ -1,4 +1,4 @@
-const CACHE = "prasamsa-app-v4";
+const CACHE = "prasamsa-app-v9";
 const ENGINES = "prasamsa-engines-v4";
 const ASSETS = [
   "./",
@@ -19,6 +19,9 @@ const ASSETS = [
   "./prasamsa.txt",
   "./manifest.webmanifest",
   "./icon.svg",
+  "./icon-180.png",
+  "./icon-512.png",
+  "./shortcut.html",
   "./vendor/shruti/needle.js",
   "./vendor/wllama/index.js",
 ];
@@ -29,7 +32,6 @@ self.addEventListener("install", (e) => {
       .open(CACHE)
       .then((c) => c.addAll(ASSETS.map((f) => new Request(f, { cache: "reload" }))))
       .then(() => self.skipWaiting())
-      .catch(() => {})
   );
 });
 

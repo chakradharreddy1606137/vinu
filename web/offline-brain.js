@@ -76,7 +76,7 @@ export class OfflineBrain {
       }, 2000);
       try {
         const llm = await this.#make();
-        return await llm.modelManager.getModelOrDownload(OFFLINE_MODEL.url, {
+        return await llm.modelManager.getModelOrDownload({ url: OFFLINE_MODEL.url }, {
           signal: stop.signal,
           progressCallback: ({ loaded, total }) => {
             last = Date.now();

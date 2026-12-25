@@ -134,3 +134,107 @@ export function addPeople(more) {
 export function removePerson(p) {
   localStorage.setItem(KEY, JSON.stringify(getPeople().filter((q) => q.name !== p.name || q.phone !== p.phone)));
 }
+
+// Android phones and laptops: the same sentences, through links a normal browser can open.
+const WEB = {
+  youtube: "https://www.youtube.com/",
+  youtubemusic: "https://music.youtube.com/",
+  music: "https://music.youtube.com/",
+  instagram: "https://www.instagram.com/",
+  telegram: "https://web.telegram.org/",
+  facebook: "https://www.facebook.com/",
+  messenger: "https://www.messenger.com/",
+  snapchat: "https://www.snapchat.com/",
+  x: "https://x.com/",
+  linkedin: "https://www.linkedin.com/",
+  gmail: "https://mail.google.com/",
+  mail: "https://mail.google.com/",
+  googlemaps: "https://www.google.com/maps",
+  maps: "https://www.google.com/maps",
+  google: "https://www.google.com/",
+  chrome: "https://www.google.com/",
+  safari: "https://www.google.com/",
+  googlephotos: "https://photos.google.com/",
+  photos: "https://photos.google.com/",
+  googlepay: "https://pay.google.com/",
+  gpay: "https://pay.google.com/",
+  spotify: "https://open.spotify.com/",
+  netflix: "https://www.netflix.com/",
+  jiohotstar: "https://www.hotstar.com/",
+  amazon: "https://www.amazon.in/",
+  flipkart: "https://www.flipkart.com/",
+  phonepe: "https://www.phonepe.com/",
+  paytm: "https://paytm.com/",
+  swiggy: "https://www.swiggy.com/",
+  zomato: "https://www.zomato.com/",
+  uber: "https://m.uber.com/",
+  ola: "https://www.olacabs.com/",
+  myjio: "https://www.jio.com/",
+  chatgpt: "https://chatgpt.com/",
+  claude: "https://claude.ai/",
+  github: "https://github.com/",
+  calendar: "https://calendar.google.com/",
+  appstore: "https://play.google.com/store",
+  weather: "https://www.google.com/search?q=weather",
+  phone: "tel:",
+  messages: "sms:",
+};
+const PAGE = { clock: 1, notes: 1, reminders: 1 };
+const isAndroid = () => /Android/.test(globalThis.navigator?.userAgent || "");
+const search = (q) => "https://www.google.com/search?q=" + encodeURIComponent(q);
+
+function openWeb(name) {
+  const key = String(name).toLowerCase().replace(/[^a-z]/g, "");
+  if (PAGE[key]) return { board: true, say: `Here are your ${key === "clock" ? "alarms and timers" : key}.` };
+  if (key === "whatsapp") return { url: isAndroid() ? "whatsapp://send" : "https://web.whatsapp.com/", label: "Open WhatsApp" };
+  if (WEB[key]) return { url: WEB[key], label: "Open " + name };
+  return { error: `A web page can't open ${name} on this device.` };
+}
+
+const NOT_HERE = {
+  torch: "the torch", wifi: "Wi-Fi", bluetooth: "Bluetooth", airplane: "airplane mode", data: "mobile data",
+  lowpower: "battery saver", volume: "the volume", brightness: "the brightness", pause: "music in other apps",
+};
+
+export function webLink(d, now = new Date()) {
+  if (d.do === "open" && /^https:\/\/www\.google\.com\/maps\/dir\//.test(d.app.url || "")) return { url: d.app.url, label: "Open " + d.app.title };
+  if (d.do === "open") return openWeb(d.app.title);
+  if (d.do === "play") {
+    const q = encodeURIComponent(d.query);
+    const url =
+      d.site === "spotify" ? "https://open.spotify.com/search/" + q
+      : d.site === "music" ? "https://music.apple.com/in/search?term=" + q
+      : "https://www.youtube.com/results?search_query=" + q;
+    return { url, label: "Play " + d.query };
+  }
+  if (d.do === "message") {
+    const text = encodeURIComponent((d.text || "").replace(/[\ud800-\udbff]$/, ""));
+    const to = d.person?.phone;
+    if (d.via === "sms") return { url: `sms:${to || ""}?body=${text}`, label: "Open Messages" };
+    return { url: `https://wa.me/${to ? waNumber(to) : ""}?text=${text}`, label: "Open WhatsApp" };
+  }
+  if (d.do === "call") return { url: "tel:" + d.person.phone, label: "Call " + d.person.name };
+  if (d.do === "torch") return { error: `A web page can't control ${NOT_HERE.torch} on this device.` };
+  if (d.do === "alarm" || d.do === "reminder") {
+    if (!d.time) return d.do === "reminder" && d.text ? { saved: true, say: `Saved: ${d.text}.` } : { error: "What time?" };
+    const when = dateOf(d.time, now);
+    if (when <= now) return { error: "That time has already passed." };
+    if (d.do === "alarm" && when - now > 864e5) return { error: "I can set an alarm only for the next 24 hours." };
+    const at = when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    const day = when.toDateString() === now.toDateString() ? "" : when - now < 1728e5 ? " tomorrow" : " on " + when.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+    const what = d.do === "alarm" ? `Alarm set for ${at}` : `I'll remind you at ${at}${day} to ${d.text}`;
+    return { saved: true, say: `${what}. Keep Prasamsa open so it can ring.` };
+  }
+  if (d.do === "phone") {
+    const rule = d.ruleDo || "";
+    if (rule === "app") return openWeb(d.a);
+    if (rule === "search") return { url: search(d.a), label: "Search " + d.a };
+    if (rule === "play") return { url: WEB.youtubemusic, label: "Open YouTube Music" };
+    if (rule === "note" && d.a) return { saved: true, say: `Noted: ${d.a}.` };
+    if (rule === "setup") return { saved: true, say: "Nothing to set up here. Tap the orb and speak." };
+    if (rule === "clock") return { saved: true, say: `It's ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.` };
+    const thing = NOT_HERE[rule.split("-")[0]];
+    if (thing) return { error: `A web page can't control ${thing} on this device.` };
+  }
+  return { error: "I can't do that one on this device." };
+}

@@ -2,16 +2,17 @@ import * as R from "./nlu.js";
 import { Ears } from "./ears.js";
 import { Mouth } from "./mouth.js";
 import { OFFLINE_MODEL, OfflineBrain } from "./offline-brain.js";
-import { ADD_HELPER, addPeople, byRules, cleanPhone, dateOf, getPeople, linkFor, phone, readVcf, removePerson } from "./hands.js";
+import { ADD_HELPER, addPeople, byRules, cleanPhone, dateOf, getPeople, linkFor, phone, readVcf, removePerson, webLink } from "./hands.js";
 
 const $ = (id) => document.getElementById(id);
 const ears = new Ears();
 const mouth = new Mouth();
 const offlineBrain = new OfflineBrain();
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const makeLink = isIOS ? linkFor : webLink;
 
 let rulesData = null;
-let state = { notes: [], reminders: [], alarms: [], timers: [], controls: { torch: false, wifi: true, bluetooth: true, data: true, airplane: false, lowpower: false, volume: 65, brightness: 75 } };
+let state = { notes: [], reminders: [], alarms: [], timers: [] };
 let chatHistory = [];
 let waiting = null;
 let unfinished = null;
@@ -81,13 +82,11 @@ function mutateLocalState(method, body, query) {
     if (body.type === "note" && body.text) {
       state.notes = [{ id: Date.now(), text: String(body.text).slice(0, 400), createdAt: new Date().toISOString() }, ...(state.notes || [])].slice(0, 100);
     } else if (body.type === "reminder" && body.text) {
-      state.reminders = [{ id: Date.now(), text: String(body.text).slice(0, 300), at: body.at || null, done: false }, ...(state.reminders || [])].slice(0, 100);
+      state.reminders = [{ id: Date.now(), text: String(body.text).slice(0, 300), at: body.at || null, when: Number(body.when) || null, done: false }, ...(state.reminders || [])].slice(0, 100);
     } else if (body.type === "alarm" && body.time) {
-      state.alarms = [{ id: Date.now(), time: String(body.time), enabled: true }, ...(state.alarms || [])].slice(0, 50);
+      state.alarms = [{ id: Date.now(), time: String(body.time), when: Number(body.when) || null, enabled: true }, ...(state.alarms || [])].slice(0, 50);
     } else if (body.type === "timer" && Number.isFinite(Number(body.seconds))) {
       state.timers = [{ id: Date.now(), label: String(body.label || "Timer"), endsAt: Date.now() + Number(body.seconds) * 1000 }, ...(state.timers || [])].slice(0, 20);
-    } else if (body.type === "control" && body.key) {
-      state.controls = { ...(state.controls || {}), [body.key]: body.value };
     }
   } else if (method === "DELETE" && query) {
     const params = new URLSearchParams(query.replace(/^\?/, ""));
@@ -141,11 +140,9 @@ function renderHud() {
     const rem = t.endsAt - now;
     if (rem > 0) chips.push(el("span", { className: "hud-chip on", textContent: `⏱ ${t.label}: ${formatRemaining(rem)}` }));
   }
-  if (state.controls?.torch) chips.push(el("span", { className: "hud-chip on", textContent: "🔦 Torch ON" }));
   if (state.alarms?.length) chips.push(el("span", { className: "hud-chip", textContent: `⏰ ${state.alarms[0].time}` }));
   if (state.notes?.length) chips.push(el("span", { className: "hud-chip", textContent: `📝 ${state.notes.length} note${state.notes.length > 1 ? "s" : ""}` }));
   if (state.reminders?.length) chips.push(el("span", { className: "hud-chip", textContent: `🔔 ${state.reminders.length} reminder${state.reminders.length > 1 ? "s" : ""}` }));
-  chips.push(el("span", { className: "hud-chip", textContent: `🔊 ${state.controls?.volume ?? 65}%` }));
   $("hud").replaceChildren(...chips);
 }
 
@@ -161,8 +158,25 @@ setInterval(() => {
       apiState("DELETE", null, `?type=timers&id=${t.id}`);
     }
   }
+  if (!isIOS && ringDue(now)) expired = true;
   if ((state.timers || []).length || expired) renderHud();
 }, 1000);
+
+// On an iPhone the Clock and Reminders apps ring. Elsewhere this page does, while it is open.
+function ringDue(now) {
+  let rang = false;
+  for (const kind of ["alarms", "reminders"]) {
+    for (const item of [...(state[kind] || [])]) {
+      if (!item.when || item.when > now) continue;
+      rang = true;
+      item.when = null;
+      for (let i = 0; i < 5; i++) setTimeout(chime, i * 1200);
+      reply(kind === "alarms" ? `Alarm: ${item.time}.` : `Reminder: ${item.text}.`);
+      apiState("DELETE", null, `?type=${kind}&id=${item.id}`);
+    }
+  }
+  return rang;
+}
 
 function openBoard() {
   const body = $("boardBody");
@@ -179,18 +193,7 @@ function openBoard() {
     }
     return el("section", {}, el("h3", { textContent: title }), list);
   };
-  const c = state.controls || {};
-  const ctrl = el(
-    "section",
-    {},
-    el("h3", { textContent: "Device Controls" }),
-    el("p", {
-      className: "muted",
-      textContent: `Torch: ${c.torch ? "ON" : "OFF"} · Wi-Fi: ${c.wifi ? "ON" : "OFF"} · Bluetooth: ${c.bluetooth ? "ON" : "OFF"} · Volume: ${c.volume}% · Brightness: ${c.brightness}%`,
-    })
-  );
   body.replaceChildren(
-    ctrl,
     section("Alarms", state.alarms || [], "alarms", (a) => `⏰ ${a.time}`),
     section("Reminders", state.reminders || [], "reminders", (r) => `🔔 ${r.text}${r.at ? ` (${r.at})` : ""}`),
     section("Notes", state.notes || [], "notes", (n) => `📝 ${n.text}`)
@@ -199,54 +202,92 @@ function openBoard() {
 }
 
 function matchPeople(name) {
+  const number = R.numberIn(name);
+  if (number) return [{ name, phone: number }];
   const people = getPeople();
   return R.matchContacts(name, people.map((p) => p.name)).map((i) => people[i]);
 }
 
 function goLink(link, label) {
   return el("a", {
-    href: link.url,
+    href: link.url, ...(!isIOS && !sameTab(link.url) && { target: "_blank", rel: "noopener" }),
     textContent: label || link.label,
     className: "btn-link",
     onclick: () => { waiting = null; },
   });
 }
 
+// First-time steps on the iPhone: Home Screen, shortcut access, then the spoken name.
+const inSafari = isIOS && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
+function step(text, url, next, className = "btn-link") {
+  const a = el("a", { href: url, textContent: text, className });
+  a.addEventListener("click", () => { setting("helper", next); if (next === "ready") outside(); else setTimeout(allow, 500); });
+  return a;
+}
+function allow() {
+  if (setting("helper") !== "added") return setCard(el("p", { textContent: "Step 1 of 2. Tap the button, then tap Add Shortcut. Come back here after that." }), step("Add the shortcut", ADD_HELPER, "added"));
+  setCard(el("p", { textContent: "Step 2 of 2. Tap Allow access, then Allow on every question." }), step("Allow access", phone("set up").url, "ready"), step("It says the file does not exist: add the shortcut", ADD_HELPER, "added", "ghost"));
+}
+// Starts from adding the shortcut, because it may have been deleted from the phone.
+const allowAgain = () => { setting("helper", ""); allow(); };
+function outside() {
+  const steps = ["Tap Open Settings. Go to Accessibility, then Vocal Shortcuts.", "Tap Set Up (or Add Action) and choose “input”.", "Type Prasamsa, and say it three times."];
+  setCard(el("strong", { textContent: "Call me from any screen" }), el("ol", {}, ...steps.map((t) => el("li", { textContent: t }))), goLink(phone("open settings", "Open Settings")), btn("It says the file does not exist", allowAgain), btn("Done", () => { setting("outside", "done"); setCard(); }, "ghost"));
+}
+function nextStep() {
+  if (inSafari) setCard(el("p", { textContent: "To keep Prasamsa on your phone: tap Share, then Add to Home Screen." }));
+  else if (setting("helper") !== "ready") allow();
+  else if (setting("outside") !== "done") outside();
+}
+
 async function applyLocalControl(d) {
-  if (d.do === "torch") {
-    await apiState("POST", { type: "control", key: "torch", value: Boolean(d.on) });
-    return;
-  }
   if (d.do === "alarm" && d.time) {
     const dt = dateOf(d.time);
     const label = dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    await apiState("POST", { type: "alarm", time: label });
+    await apiState("POST", { type: "alarm", time: label, when: dt.getTime() });
     return;
   }
   if (d.do === "reminder" && d.text) {
     const dt = d.time ? dateOf(d.time) : null;
-    await apiState("POST", { type: "reminder", text: d.text, at: dt ? dt.toLocaleString() : null });
+    await apiState("POST", { type: "reminder", text: d.text, at: dt ? dt.toLocaleString() : null, when: dt?.getTime() });
     return;
   }
-  if (d.do === "phone" && d.ruleDo) {
-    if (d.ruleDo === "note" && d.a) await apiState("POST", { type: "note", text: d.a });
-    else if (/^(wifi|bluetooth|data|airplane|lowpower)-(on|off)$/.test(d.ruleDo)) {
-      const [, key, stateVal] = d.ruleDo.match(/^([a-z]+)-(on|off)$/);
-      await apiState("POST", { type: "control", key, value: stateVal === "on" });
-    } else if (d.ruleDo === "volume") {
-      await apiState("POST", { type: "control", key: "volume", value: Number(d.a) });
-    } else if (d.ruleDo === "volume-up") {
-      await apiState("POST", { type: "control", key: "volume", value: Math.min(100, (state.controls?.volume ?? 65) + 15) });
-    } else if (d.ruleDo === "volume-down") {
-      await apiState("POST", { type: "control", key: "volume", value: Math.max(0, (state.controls?.volume ?? 65) - 15) });
-    } else if (d.ruleDo === "brightness") {
-      await apiState("POST", { type: "control", key: "brightness", value: Number(d.a) });
-    } else if (d.ruleDo === "brightness-up") {
-      await apiState("POST", { type: "control", key: "brightness", value: Math.min(100, (state.controls?.brightness ?? 75) + 15) });
-    } else if (d.ruleDo === "brightness-down") {
-      await apiState("POST", { type: "control", key: "brightness", value: Math.max(0, (state.controls?.brightness ?? 75) - 15) });
-    }
+  if (d.do === "phone" && d.ruleDo === "note" && d.a) await apiState("POST", { type: "note", text: d.a });
+}
+
+const sameTab = (url) => /^(tel|sms|mailto|whatsapp):/.test(url);
+function openLink(url) {
+  if (sameTab(url)) {
+    location.href = url;
+    return true;
   }
+  const w = window.open(url, "_blank");
+  if (!w) return false;
+  w.opener = null;
+  return true;
+}
+
+// Android can show its own contact list, but only after a tap.
+const canPick = () => !isIOS && Boolean(navigator.contacts?.select);
+async function pickContacts(multiple) {
+  const picked = await navigator.contacts.select(["name", "tel"], { multiple }).catch(() => []);
+  const list = picked
+    .map((p) => ({ name: String(p.name?.[0] || "").trim().slice(0, 80), phone: cleanPhone(p.tel?.[0] || "") }))
+    .filter((p) => p.name && p.phone);
+  if (list.length) addPeople(list);
+  return list;
+}
+function pickPerson(d) {
+  if (canPick()) {
+    setCard(btn(`Choose ${d.name} from contacts`, async () => {
+      const [person] = await pickContacts(false);
+      if (person) act({ ...d, person });
+    }));
+    return reply(`Tap the button and choose ${d.name}.`);
+  }
+  if (d.do === "message") return act(d);
+  setCard();
+  return reply(`Add ${d.name} in Settings, then ask again.`);
 }
 
 async function act(d) {
@@ -255,8 +296,6 @@ async function act(d) {
     setCard();
     return reply(d.say);
   }
-  await applyLocalControl(d);
-
   if (d.do === "phone" && d.ruleDo === "battery") {
     if (navigator.getBattery) {
       try {
@@ -264,13 +303,19 @@ async function act(d) {
         return reply(`Your battery is at ${Math.round(b.level * 100)} percent${b.charging ? " and charging" : ""}.`);
       } catch {}
     }
-    if (!isIOS) return reply("Battery level works natively on iPhone via the Prasamsa Shortcut.");
+    if (!isIOS) return reply("This browser doesn't share the battery level.");
   }
 
-  const link = linkFor(d);
+  const link = makeLink(d);
   if (link.error) {
     setCard();
     return reply(link.error);
+  }
+  await applyLocalControl(d);
+  if (link.board || link.saved) {
+    setCard();
+    if (link.board) openBoard();
+    return reply(link.say);
   }
 
   const actionMsg =
@@ -280,17 +325,22 @@ async function act(d) {
       ? `${d.person ? `Opening ${d.via === "sms" ? "Messages" : "WhatsApp"} for ${d.person.name}` : `Choose recipient in WhatsApp`}${d.text ? `: ${d.text}` : "."}`
       : d.confirm || link.helper
       ? `${d.say || link.label}`
-      : d.say;
+      : d.say || link.label;
 
-  setCard(goLink(link));
-  reply(actionMsg);
+  if (isIOS && link.helper && setting("helper") !== "ready") {
+    allow();
+    return reply("Allow me once, then ask again.");
+  }
+  setCard(goLink(link), ...(isIOS && link.helper ? [btn("Allow access again", allowAgain, "ghost")] : []));
+  const opened = isIOS || openLink(link.url);
+  reply(opened ? actionMsg : "Tap the button to open it.");
   if (isIOS) {
     try { location.href = link.url; } catch {}
   }
 }
 
 function askConfirm(d, question) {
-  const link = linkFor(d);
+  const link = makeLink(d);
   if (link.error) return reply(link.error);
   setCard(btn("Yes", () => act(d)), btn("No", cancel, "ghost"));
   waiting = d;
@@ -308,13 +358,14 @@ function callAction(d) {
   const found = matchPeople(d.name);
   const te = d.lang === "te";
   if (!found.length) {
+    if (!isIOS) return pickPerson(d);
     const go = { do: "phone", sentence: "call " + d.name, label: "Call " + d.name };
     if (d.plain && setting("askcall") !== "1") return act(go);
     return askConfirm(go, te ? `${d.name} కి కాల్ చేయనా?` : `Call ${d.name}?`);
   }
   if (found.length === 1 && d.plain && setting("askcall") !== "1") return act({ ...d, person: found[0] });
   if (found.length === 1) return askConfirm({ ...d, person: found[0] }, te ? `${found[0].name} కి కాల్ చేయనా?` : `Call ${found[0].name}?`);
-  setCard(...found.slice(0, 5).map((p) => goLink({ url: linkFor({ ...d, person: p }).url, label: `${p.name} (${p.phone})` })));
+  setCard(...found.slice(0, 5).map((p) => goLink({ url: makeLink({ ...d, person: p }).url, label: `${p.name} (${p.phone})` })));
   reply(te ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose.");
 }
 
@@ -330,9 +381,10 @@ function messageAction(d) {
   const who = found.length === 1 ? found[0].name : d.name;
   if (!d.text && !d.chat) return askSlot("text", te ? `${who} కి ఏమి రాయాలి?` : `What should I type to ${who}?`);
   if (found.length > 1) {
-    setCard(...found.slice(0, 5).map((p) => goLink({ url: linkFor({ ...d, person: p }).url, label: `${p.name} (${p.phone})` })));
+    setCard(...found.slice(0, 5).map((p) => goLink({ url: makeLink({ ...d, person: p }).url, label: `${p.name} (${p.phone})` })));
     return reply(te ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose.");
   }
+  if (!found.length && !isIOS) return pickPerson(d);
   if (!found.length && d.via !== "sms") {
     return act({ do: "phone", sentence: d.text ? `message ${d.name} saying ${d.text}` : `open chat with ${d.name}`, label: "WhatsApp " + d.name });
   }
@@ -396,11 +448,17 @@ async function handle(raw) {
     }
 
     let full = sentence;
+    const place = R.placeIn(full);
+    if (place) {
+      const to = encodeURIComponent(place);
+      const url = isIOS ? `comgooglemaps://?daddr=${to}&directionsmode=driving` : `https://www.google.com/maps/dir/?api=1&destination=${to}`;
+      return await act({ do: "open", app: { id: "googlemaps", url, title: `directions to ${place}` }, say: `Opening directions to ${place}.`, plain: true });
+    }
     const names = getPeople().map((p) => p.name);
     let plain = R.guess(full, names);
     const known = byRules(full, rulesData, new Date());
 
-    if (known && (!plain || (/whatsapp/i.test(full) && known.do === "phone"))) {
+    if (known && (!plain || (/whatsapp/i.test(full) && known.do === "phone" && !/"do":"(open|message)"/.test(plain)))) {
       return await act({ ...known, plain: true });
     }
 
@@ -418,18 +476,23 @@ async function handle(raw) {
       d = { ...R.decide(full, plain, { hour: new Date().getHours(), minute: new Date().getMinutes() }, englishOnly(), names), plain: true };
     } else if (R.mayAct(full)) {
       const ai = await queryBackendAI(full, "classify").catch(() => ({ ok: false }));
-      const rawJson = ai.ok ? ai.reply : offlineBrain.ready ? await offlineBrain.answer(full).catch(() => null) : null;
+      const rawJson = ai.ok ? ai.reply : (await wakeBrain()) ? await offlineBrain.answer(full).catch(() => null) : null;
       d = rawJson
         ? R.decide(full, rawJson, { hour: new Date().getHours(), minute: new Date().getMinutes() }, englishOnly(), names)
         : { do: "chat", say: "Please say the time or details clearly." };
     } else {
       const ai = await queryBackendAI(full, "chat").catch(() => ({ ok: false }));
       let text = ai.ok ? ai.reply : "";
-      if (!text && offlineBrain.ready) {
+      if (!text && (await wakeBrain())) {
         const telugu = !englishOnly() && /[\u0c00-\u0c7f]/.test(full);
         text = await offlineBrain.chat(full, telugu ? "Telugu" : "English").catch(() => "");
       }
-      if (!text) text = ai.reply || "Local AI is offline. All fast voice commands still work.";
+      if (!text && loadingBrain) return reply("My offline brain is still getting ready. Ask me again in a minute.");
+      if (!text && !offlineBrain.ready) {
+        setCard(btn(`Get the offline brain (${OFFLINE_MODEL.mb} MB)`, loadBrain));
+        return reply("I need my offline brain for that. Download it once, then it works without internet.");
+      }
+      if (!text) text = "Please say that again.";
       chatHistory = [...chatHistory, { role: "user", content: full }, { role: "assistant", content: text }].slice(-10);
       return reply(text);
     }
@@ -534,6 +597,10 @@ async function refreshDiagnostics() {
     "Telugu Voice": mouth.voice("te") ? "Ready" : "Install Telugu voice in device Accessibility settings",
     "Offline Cache": navigator.serviceWorker?.controller ? "Saved" : "Active on reload",
   };
+  if (!isLocalHost) {
+    delete rows["Local AI"];
+    delete rows["iPhone USB"];
+  }
   $("check").replaceChildren(...Object.entries(rows).flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
 }
 
@@ -559,12 +626,16 @@ $("closeBoard").onclick = () => $("board").close();
 $("gear").onclick = () => { renderPeople(); refreshDiagnostics(); $("settings").showModal(); };
 $("close").onclick = () => $("settings").close();
 $("addHelperLink").href = ADD_HELPER;
+$("addHelperLink").closest("section").hidden = !isIOS && !isLocalServer();
+if (canPick()) $("nopeople").after(btn("Import from phone contacts", async () => {
+  await pickContacts(true);
+  renderPeople();
+}));
 $("testShortcut").onclick = () => {
-  const link = phone("set up", "Allow iPhone Access");
-  setCard(goLink(link));
   $("settings").close();
-  if (isIOS) location.href = link.url;
+  allowAgain();
 };
+$("teach").onclick = () => { $("settings").close(); outside(); };
 
 $("addperson").onsubmit = (e) => {
   e.preventDefault();
@@ -623,24 +694,58 @@ $("loadShrutiBtn").onclick = async () => {
   }
 };
 
-$("loadOfflineBrainBtn").onclick = async () => {
+let loadingBrain = false;
+
+// Starts the brain that is already saved on this device. Never downloads one.
+let waking = null;
+function wakeBrain() {
+  if (offlineBrain.ready) return Promise.resolve(true);
+  if (busy && waking) setStatus("Waking my offline brain…", "thinking");
+  return (waking ??= (async () => {
+    if (loadingBrain || OfflineBrain.crashed() || !(await offlineBrain.saved())) return false;
+    if (busy) setStatus("Waking my offline brain…", "thinking");
+    await offlineBrain.load();
+    refreshDiagnostics();
+    return true;
+  })()
+    .catch((e) => {
+      console.warn("Offline brain:", e?.message);
+      return false;
+    })
+    .finally(() => { waking = null; }));
+}
+
+async function loadBrain() {
+  if (loadingBrain) return;
+  loadingBrain = true;
+  if (waking) await waking;
+  if (offlineBrain.ready) {
+    loadingBrain = false;
+    $("offlineStatus").textContent = "Offline brain is ready. Ask me anything.";
+    return;
+  }
   const out = $("offlineStatus");
+  const tell = (t) => { out.textContent = t; if (!busy) setCard(el("p", { textContent: t })); };
   OfflineBrain.forgive();
-  out.textContent = `Downloading ${OFFLINE_MODEL.name} (${OFFLINE_MODEL.mb} MB)…`;
+  tell(`Downloading ${OFFLINE_MODEL.name} (${OFFLINE_MODEL.mb} MB)…`);
   try {
     await offlineBrain.load((got, total) => {
-      if (total > 1) out.textContent = `Downloading ${OFFLINE_MODEL.name}: ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)} MB`;
+      if (total > 1) tell(`Downloading ${OFFLINE_MODEL.name}: ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)} MB. Keep this open.`);
     });
-    out.textContent = `${OFFLINE_MODEL.name} is ready on-device.`;
+    tell("Offline brain is ready. Ask me anything.");
     refreshDiagnostics();
   } catch (e) {
-    out.textContent = e?.message || "Offline LLM download stopped (partial download kept).";
+    out.textContent = e?.message || "Download stopped. Tap to continue it.";
+    setCard(btn("Continue the download", loadBrain));
+  } finally {
+    loadingBrain = false;
   }
-};
+}
+$("loadOfflineBrainBtn").onclick = loadBrain;
 
 async function init() {
   if (navigator.serviceWorker) {
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("Offline copy not saved:", e?.message));
   }
   window.speechSynthesis?.getVoices();
   await Promise.all([
@@ -648,7 +753,8 @@ async function init() {
     apiState(),
     refreshDiagnostics(),
   ]);
-  if (isIOS && !ears.shrutiReady) {
+  if (isIOS) nextStep();
+  if (!ears.shrutiReady) {
     ears
       .loadShruti((got, total) => {
         if (!busy && !ears.on && total) setStatus(`Loading speech engine: ${Math.round(got / 1e6)} / ${Math.round(total / 1e6)} MB`, "idle");
@@ -659,9 +765,17 @@ async function init() {
       })
       .catch(() => {});
   }
-  if (!OfflineBrain.crashed() && (await offlineBrain.saved().catch(() => false))) {
-    offlineBrain.load().then(refreshDiagnostics).catch(() => {});
-  }
+  wakeBrain();
 }
+
+// Android and laptop browsers offer to install the page; iPhone uses Share, Add to Home Screen.
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  if (isIOS || busy || ears.on || waiting) return;
+  setCard(btn("Install Prasamsa", async () => {
+    setCard();
+    await e.prompt();
+  }));
+});
 
 init();

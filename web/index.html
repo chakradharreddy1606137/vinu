@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' data: blob:; style-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0b16">
   <meta name="mobile-web-app-capable" content="yes">
@@ -10,7 +12,7 @@
   <title>Prasamsa</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-mode="idle">
@@ -38,7 +40,7 @@
 
     <div id="hints" class="hints">
       <button type="button" class="chip" data-say="Set a timer for 5 minutes">Set a 5 min timer</button>
-      <button type="button" class="chip" data-say="Note that gate code is 4412">Take a note</button>
+      <button type="button" class="chip" data-say="Take a note buy milk">Take a note</button>
       <button type="button" class="chip" data-say="Open YouTube and play Telugu songs">Play songs</button>
       <button type="button" class="chip" data-say="What time is it?">What time is it?</button>
       <button type="button" class="chip" data-say="ప్రశంస, రేపు పొద్దున 6 గంటలకి అలారం పెట్టు" lang="te">రేపు 6 AM అలారం</button>
@@ -57,7 +59,7 @@
 
   <dialog id="board" aria-labelledby="btitle">
     <header class="modal-head">
-      <h2 id="btitle">Notes, Reminders &amp; Controls</h2>
+      <h2 id="btitle">Notes &amp; Reminders</h2>
       <button id="closeBoard" class="ghost" type="button">Done</button>
     </header>
     <div class="modal-body" id="boardBody"></div>
@@ -71,14 +73,14 @@
     <div class="modal-body">
       <section>
         <h3>Contacts (Private on this device)</h3>
-        <p id="nopeople" class="muted">Add contacts here or import a .vcf file exported from iPhone Contacts.</p>
+        <p id="nopeople" class="muted">Add the people you call. They stay on this device.</p>
         <ul id="people" class="people"></ul>
         <form id="addperson" class="stack">
           <input id="pname" maxlength="80" placeholder="Name (e.g. Mummy)" autocomplete="off">
           <input id="pphone" type="tel" maxlength="25" placeholder="Phone number (+91...)" autocomplete="off">
           <button type="submit">Add person</button>
         </form>
-        <label class="file-btn">Import Contacts (.vcf)<input id="vcf" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden></label>
+        <label class="file-btn">Import a contacts file<input id="vcf" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden></label>
         <p id="pnote" class="muted" role="status"></p>
       </section>
 
@@ -101,19 +103,20 @@
       </section>
 
       <section>
-        <h3>iPhone Siri Integration</h3>
-        <p class="muted">On iPhone: install the local HTTPS certificate once (Settings → General → VPN &amp; Device Management, then About → Certificate Trust Settings), open the HTTPS link, Add to Home Screen, then install the Shortcut.</p>
+        <h3>Prasamsa on your iPhone</h3>
+        <p class="muted">Add the shortcut, allow access once, then teach your iPhone the name Prasamsa.</p>
         <div class="row-btns">
           <a id="caCertLink" class="btn-link" href="/ca.cer">Download HTTPS Certificate</a>
           <a id="addHelperLink" class="btn-link" href="#">Install iPhone Shortcut</a>
-          <button id="testShortcut" class="ghost" type="button">Setup Access</button>
+          <button id="testShortcut" class="ghost" type="button">Add shortcut and allow access</button>
+        <button id="teach" class="ghost" type="button">Call me from any screen</button>
         </div>
         <p id="iphoneUrls" class="muted"></p>
       </section>
 
       <section>
-        <h3>Offline iPhone Engines</h3>
-        <p id="offlineStatus" class="muted">Shruti Telugu speech (30 MB) and Qwen3.5 0.8B LLM (533 MB) let Prasamsa work on your iPhone even when your laptop is off.</p>
+        <h3>Offline engines</h3>
+        <p id="offlineStatus" class="muted">Shruti Telugu speech (30 MB) and Qwen3.5 0.8B LLM (533 MB) let Prasamsa work on this device without internet.</p>
         <div class="row-btns">
           <button id="loadShrutiBtn" class="ghost" type="button">Load Offline Speech (30 MB)</button>
           <button id="loadOfflineBrainBtn" type="button">Add Offline LLM (533 MB)</button>

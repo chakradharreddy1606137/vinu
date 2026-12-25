@@ -186,6 +186,10 @@ export class Ears {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
         this.stop();
         this.#onState(false, "Microphone permission denied.");
+      } else if (e.error === "network" && !this.shrutiReady) {
+        // No internet for the browser's own speech: use the engine on this device.
+        this.stop();
+        this.loadShruti().then(() => this.start()).catch(() => this.#onState(false, "Speech needs internet once."));
       }
     };
     rec.onend = () => {

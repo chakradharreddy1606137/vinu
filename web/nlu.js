@@ -173,7 +173,8 @@ const APPS = [
   ["whatsapp", "WhatsApp", "whatsapp://", "whatsapp|watsapp|వాట్సాప్|వాట్సప్|వాట్సాప|వాట్సప|chats|చాట్స్"],
   ["messages", "Messages", "sms:", "messages|message|మెసేజ్"],
   ["instagram", "Instagram", "instagram://", "instagram|insta|ఇన్స్టా"],
-  ["maps", "Maps", "maps://", "googlemaps|maps|map|మ్యాప్"],
+  ["googlemaps", "Google Maps", "comgooglemaps://", "googlemap|గూగుల్మ్యాప్"],
+  ["maps", "Maps", "maps://", "maps|map|మ్యాప్"],
   ["camera", "Camera", "camera://", "camera|కెమెరా|కెమెర"],
   ["photos", "Photos", "photos-redirect://", "photos|photo|gallery|ఫోటో|గ్యాలరీ"],
   ["spotify", "Spotify", "spotify://", "spotify|స్పాటిఫై|స్పాటిఫ"],
@@ -304,7 +305,16 @@ export function nearest(name, contacts, count = 3) {
     .map((x) => x[1]);
 }
 
+// A typed or spoken phone number, such as "98765 43210" or "100", as plain digits
+export function numberIn(name) {
+  const s = String(name || "").trim();
+  const digits = s.replace(/[^\d+]/g, "");
+  return /^\+?[\d\s()-]+$/.test(s) && /^\+?\d{3,15}$/.test(digits) ? digits : null;
+}
+
 function wasSaid(name, sentence) {
+  const number = numberIn(name);
+  if (number) return sentence.replace(/[^\d+]/g, "").includes(number);
   const key = nameKey(name);
   const said = " " + nameKey(sentence);
   let keys = [key];
@@ -373,6 +383,7 @@ export function messageIn(sentence, people) {
     if (!m[3].trim() && !m[1] && !lead) return null;
     return split(m[3].replace(/^[\s,:]+/, ""));
   }
+  if ((m = said.match(rx(`^(?:type|send|write|drop|leave)\\s+(?:(?:a|an|the|one|my|new|quick)\\s+)*${WA}(?:\\s+to)?\\s+(.+)$`)))) return split(m[1]);
   if ((m = said.match(rx(`^(?:type|write|say|send)\\s+(.+)\\s+to\\s+(.{1,40}?)(\\s+(?:on|in)\\s+${WA})?[.!]*$`))) && known(m[2]) && (lead || m[3] || !/^send/i.test(said))) {
     return made(m[2], m[1]);
   }
@@ -392,6 +403,7 @@ export function messageIn(sentence, people) {
     m = [m[0], m[2], m[1]];
   } else {
     m =
+      said.match(rx(`${person}${WA}\\s*(?:lo|లో)?\\s+(.+?)\\s+(?:అని|ani)\\s+(?:${DOIT}|cheppu|చెప్పు)[.!]*$`)) ||
       said.match(rx(`${person}(.+?)\\s+(?:అని|ani)\\s+(?:.*\\s)?(?:${MSG}|${WA})`)) ||
       said.match(rx(`${person}(.+?)\\s+${MSG}(?:\\s+${DOIT})+[.!]*$`));
   }
@@ -575,7 +587,7 @@ export function guess(sentence, people = []) {
       said.match(/^(?:please )?(?:can you )?(?:make a call to|call to|call|phone|dial|ring up|ring)(?: my)? (.+)$/i) ||
       said.match(/^(?:i (?:want|need|have|would like)|i d like|let me) (?:to )?(?:talk to|speak to|speak with|call|phone|ring)(?: my)? (?!you\b|u\b|some|any|him\b|her\b|them\b)(\S+)/i) ||
       said.match(/^(.+?)\s?(?:కి|కు|తో|ki|ku|tho)\s(?=.*(?:కాల్|ఫోన్|మాట్లాడ|call|phone|matlad))/i);
-    if (m && m[1].split(" ").length <= 3) return JSON.stringify({ do: "call", name: m[1].replace(/ (please|now|from .*)$/i, "") });
+    if (m && (numberIn(m[1]) || m[1].split(" ").length <= 3)) return JSON.stringify({ do: "call", name: m[1].replace(/ (please|now|from .*)$/i, "") });
   }
   return null;
 }
@@ -624,4 +636,17 @@ export function wake(sentence) {
     return { called: true, rest: words.slice(0, -1).join(" ").replace(/[\s,]+$/, "") };
   }
   return { called: false, rest: words.join(" ") };
+}
+
+// The place in "navigate to Charminar" or "Charminar ki daari chupinchu".
+export function placeIn(sentence) {
+  const said = String(sentence || "").trim().replace(/[.!?]+$/, "");
+  const m =
+    said.match(/^(?:please\s+)?(?:navigate|directions?|route|(?:show|give|get)\s+(?:me\s+)?(?:the\s+)?(?:directions?|route|way))\s+to\s+(?:the\s+)?(.+)$/i) ||
+    said.match(/^(?:please\s+)?(?:take|drive|guide)\s+me\s+to\s+(?:the\s+)?(.+)$/i) ||
+    said.match(/^(.+?)\s?(?:కి|కు|\ski|\sku)\s+(?:దారి|రూట్|daari|dari|route|way)(?:\s+(?:చూపించు|చూపించండి|చూపు|చెప్పు|chupinchu|choopinchu|chupi|cheppu|pettu))?$/i);
+  if (!m) return null;
+  const place = m[1].replace(/\s+(?:on|in|using|with)\s+(?:google\s+)?maps?$/i, "").replace(/\s+please$/i, "").trim();
+  if (!place || /^(?:my|the)?\s*(?:notes?|contacts?|settings|photos?|messages?|calendar|home ?screen)$/i.test(place)) return null;
+  return findApp(place) && place.split(/\s+/).length === 1 ? null : place;
 }
