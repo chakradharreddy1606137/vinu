@@ -25,20 +25,20 @@ function withHeaders(r) {
   h.set("Referrer-Policy", "no-referrer");
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
 }
-async function answer(request, path) {
+async function answer(event, path) {
   const engine = path.startsWith("vendor/"), cache = await caches.open(engine ? ENGINES : APP);
   const key = path === "" ? "index.html" : path;
   const saved = await cache.match(key, { ignoreSearch: true });
   if (saved) return withHeaders(saved);
-  const fresh = await fetch(request);
+  const fresh = await fetch(event.request);
   if (engine && fresh.status === 200) {
-    const copy = fresh.clone();
-    await cache.put(key, copy).catch(() => {}); // storage full: it still works, but only online
+    // Saved while it is handed over, so the page can show progress. Storage full: it still works, but only online.
+    event.waitUntil(cache.put(key, fresh.clone()).catch(() => {}));
   }
   return withHeaders(fresh);
 }
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url), home = new URL("./", self.location).pathname;
   if (e.request.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(home)) return;
-  e.respondWith(answer(e.request, url.pathname.slice(home.length)));
+  e.respondWith(answer(e, url.pathname.slice(home.length)));
 });

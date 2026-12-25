@@ -3,7 +3,7 @@ export class Mouth {
   onChange = () => {};
   spoken = ""; // what it said lately, to recognise its own echo
   #turn = 0; #until = 0;
-  voice(lang) { return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)).sort((a, b) => b.localService - a.localService)[0]; }
+  voice(lang) { return speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().replace("_", "-").startsWith(lang)); } // never an online voice: it would send your words away
   unlock() { // iPhone lets a page speak only after it has spoken once from a tap
     if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
   }
