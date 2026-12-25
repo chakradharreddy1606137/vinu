@@ -1,12 +1,12 @@
 import { Ears } from "./ears.js";
 import { Mouth } from "./mouth.js";
 import { Brain, MODEL } from "./brain.js";
-import { addPeople, cleanPhone, getPeople, linkFor, readVcf, removePerson } from "./hands.js";
+import { ADD_HELPER, addPeople, byRules, cleanPhone, getPeople, linkFor, phone, readVcf, removePerson } from "./hands.js";
 
 const $ = (id) => document.getElementById(id), R = window.Rules;
 const ears = new Ears(), mouth = new Mouth(), brain = new Brain();
 const OPEN_FOR = 10000; // after an answer you can go on for 10 seconds without saying the name
-let openUntil = 0, began = 0, beganWhileTalking = false, busy = false, wantMic = false, waiting = null, unfinished = null, talk = 0, lock = null, lastHeard = null;
+let openUntil = 0, began = 0, beganWhileTalking = false, busy = false, wantMic = false, waiting = null, unfinished = null, common = null, talk = 0, lock = null, lastHeard = null;
 
 const setting = (key, value) => value === undefined ? localStorage.getItem(key) : localStorage.setItem(key, value);
 const english = () => setting("speak") !== "same";
@@ -73,7 +73,8 @@ function meant(w) {
 }
 
 async function think(sentence) {
-  const now = new Date(), names = getPeople().map((p) => p.name), plain = R.guess(sentence, names);
+  const now = new Date(), names = getPeople().map((p) => p.name), plain = R.guess(sentence, names), known = byRules(sentence, common, now);
+  if (known && (!plain || /whatsapp/i.test(sentence) && known.do === "phone")) return { ...known, plain: true };
   if (!plain && !(brain.ready && R.mayAct(sentence))) return { do: "talk" };
   const json = plain || await brain.answer(sentence);
   return { ...R.decide(sentence, json, { hour: now.getHours(), minute: now.getMinutes() }, english(), names), plain: !!plain };
@@ -139,10 +140,9 @@ const choose = (d, found) => { card(...found.slice(0, 6).map((p) => goLink({ url
 // "Call mummy" calls. It only asks first if you want that, or if the LLM had to work out what you meant.
 function call(d) {
   const found = find(d.name), te = d.lang === "te";
-  if (!found.length) {
-    const people = getPeople();
-    card(...R.nearest(d.name, people.map((p) => p.name), 3).map((i) => goLink({ url: linkFor({ ...d, person: people[i] }).url, label: "Call " + people[i].name })), addButton(d.name));
-    reply(te ? `${d.name} నంబర్ నా దగ్గర లేదు.` : `I don't have a number for ${d.name}.`);
+  if (!found.length) { // the shortcut looks in the contacts of the iPhone
+    const go = { do: "phone", sentence: "call " + d.name, label: "Call " + d.name };
+    if (d.plain && setting("askcall") !== "1") act(go); else ask(go, te ? `${d.name} కి కాల్ చేయనా?` : `Call ${d.name}?`);
   } else if (found.length === 1 && d.plain && setting("askcall") !== "1") act({ ...d, person: found[0] });
   else if (found.length === 1) { add(found[0].phone); ask({ ...d, person: found[0] }, te ? `${found[0].name} కి కాల్ చేయనా?` : `Call ${found[0].name}?`); }
   else choose(d, found);
@@ -155,9 +155,17 @@ function message(d) {
   if (!d.text && !d.chat) return question("text", te ? `${who} కి ఏమి రాయాలి?` : `What should I type to ${who}?`);
   if (/^[^A-Z]*$/.test(d.text)) d = { ...d, text: d.text.replace(/\bi\b/g, "I").replace(/^[a-z]/, (c) => c.toUpperCase()) }; // the speech engine writes no capitals
   if (found.length > 1) return choose(d, found);
+  if (!found.length && d.via !== "sms") return act({ do: "phone", sentence: d.text ? `message ${d.name} saying ${d.text}` : `open chat with ${d.name}`, label: "WhatsApp " + d.name });
   act({ ...d, person: found[0] });
 }
-const addButton = (name) => button("Add " + name, () => { openSettings(); $("pname").value = name; $("pphone").focus(); });
+
+// Contacts and phone controls: one tap adds the shortcut, one more lets iPhone ask for all access. Nothing else to set.
+function allow() {
+  const added = setting("helper") === "added";
+  const go = added ? goLink(phone("set up", "Finish: allow access")) : el("a", { href: ADD_HELPER, className: "go", textContent: "Allow contacts and phone controls" });
+  go.addEventListener("click", () => { setting("helper", added ? "ready" : "added"); if (added) card(); });
+  return go;
+}
 function cancel() { const te = waiting?.lang === "te"; waiting = null; card(); reply(te ? "సరే, వదిలేశాను." : "Okay, cancelled."); }
 
 // A real link always stays on the screen: iPhone may refuse to leave the page unless you tap.
@@ -167,13 +175,18 @@ function act(d) {
   if (["ask", "chat", "unsupported"].includes(d.do)) { card(); return reply(d.say); }
   const link = linkFor(d);
   if (link.error) { card(); return reply(link.error); }
+  if (link.helper && setting("helper") !== "ready") { card(allow()); return reply(setting("helper") === "added" ? "One more tap, then say it again." : "Please allow it once. Tap the button, then Add Shortcut, and come back here."); }
   const go = goLink(link), app = d.via === "sms" ? "Messages" : "WhatsApp";
-  card(go, ...(d.do === "message" && !d.person ? [addButton(d.name)] : []));
+  card(go);
   openUntil = 0; // done: say the name again for the next thing
   add(d.do === "call" ? "Calling " + d.person.name + "…"
-    : d.do === "message" ? (d.person ? `Opening ${app} for ${d.person.name}` : `I don't have a number for ${d.name}. Choose them in ${app}`) + (d.text ? ": " + d.text : ".") : d.confirm || d.do === "torch" ? link.label + "…" : d.say);
+    : d.do === "message" ? (d.person ? `Opening ${app} for ${d.person.name}` : `I don't have a number for ${d.name}. Choose them in ${app}`) + (d.text ? ": " + d.text : ".") : d.confirm || link.helper ? link.label + "…" : d.say);
   window.dispatchEvent(new CustomEvent("prasamsa-go", { detail: link.url, cancelable: true })) && (location.href = link.url);
-  setTimeout(() => { if (!document.hidden && go.isConnected) add("If nothing opened, tap the button below."); }, 3000);
+  setTimeout(() => {
+    if (document.hidden || !go.isConnected) return;
+    add("If nothing opened, tap the button below.");
+    if (link.helper) card(go, button("Allow access again", () => { setting("helper", "no"); card(allow()); }));
+  }, 3000);
 }
 
 // ---- Microphone
@@ -207,7 +220,7 @@ $("flower").onclick = () => ears.on ? hush() : listen();
 $("say").onsubmit = (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; mouth.unlock(); handle(t); };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { forget(); const again = wantMic; ears.stop(); mouth.stop(); wantMic = again; } // iPhone does not let a hidden page listen
-  else if (wantMic) listen(); else rest();
+  else { if (setting("helper") === "added") card(allow()); if (wantMic) listen(); else rest(); }
 });
 (function pulse() { document.documentElement.style.setProperty("--level", ears.on ? Math.min(1, ears.detector.level * 12).toFixed(2) : 0); requestAnimationFrame(pulse); })();
 
@@ -234,6 +247,7 @@ $("vcf").onchange = async (e) => {
   $("pnote").textContent = found.length ? `${found.length} people added. They stay on this phone.` : "No phone numbers found in that file.";
   e.target.value = ""; showPeople();
 };
+$("again").onclick = () => { setting("helper", "no"); $("settings").close(); card(allow()); };
 $("type").onclick = () => { $("say").hidden = !$("say").hidden; if (!$("say").hidden) $("text").focus(); };
 $("speak").value = english() ? "english" : "same";
 $("speak").onchange = (e) => setting("speak", e.target.value);
@@ -247,7 +261,7 @@ function showBrain(text) {
     : Brain.crashed() ? "Safari ran out of memory with the LLM last time, so it is off. Plain commands still work."
     : `Plain commands work without it. For unusual sentences you can add ${MODEL.name} (${MODEL.mb} MB, once, on Wi-Fi).`);
   $("brainget").hidden = brain.ready || !!text;
-  if (text && $("card").firstChild?.id === "getbrain") $("card").firstChild.textContent = text;
+  if (text && $("getbrain")) $("getbrain").textContent = text;
   $("brainget").textContent = Brain.crashed() ? "Try again" : "Add the LLM";
 }
 async function loadBrain() {
@@ -275,7 +289,9 @@ async function check() {
 
 // ---- Start
 
+const inSafari = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
 async function start() {
+  fetch("prasamsa.txt").then((r) => r.json()).then((d) => { common = d; }).catch(() => {});
   if (navigator.serviceWorker) {
     await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
     await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 15000))]);
@@ -287,13 +303,16 @@ async function start() {
   catch (e) { return status(e.message + " Check the internet and open again.", "idle"); }
   $("flower").disabled = false;
   rest();
+  const buttons = setting("helper") === "ready" ? [] : [allow()];
   if (!Brain.crashed()) {
     if (await brain.saved().catch(() => false)) loadBrain();
     else {
-      const get = button(`Add my LLM, so we can talk (${MODEL.mb} MB, once, on Wi-Fi)`, async () => { get.disabled = true; await loadBrain(); if ($("card").firstChild === get) card(); if (brain.ready) reply("I am ready. Talk to me."); });
-      get.id = "getbrain"; card(get);
+      const get = button(`Add my LLM, so we can talk (${MODEL.mb} MB, once, on Wi-Fi)`, async () => { get.disabled = true; await loadBrain(); if (get.isConnected) { get.remove(); $("card").hidden = !$("card").children.length; } if (brain.ready) reply("I am ready. Talk to me."); });
+      get.id = "getbrain"; buttons.push(get);
     }
   }
+  // The home screen app keeps its own data, so in Safari the only useful step is to put it there.
+  card(...(inSafari ? [el("p", { textContent: "To keep Prasamsa on your phone: tap Share, then Add to Home Screen." })] : buttons));
   if (setting("auto") !== "0") listen();
 }
 export { ears, mouth, brain, think, heard };

@@ -44,10 +44,10 @@ cpSync(join(vendor, "shruti"), join(site, "vendor", "shruti"), { recursive: true
 for (const f of readdirSync(web)) if (f !== "vendor" && !f.endsWith(".mjs")) cpSync(join(web, f), join(site, f), { recursive: true });
 for (const f of ["rules.js", "grammar.gbnf", "prompt_start.txt", "prompt_end.txt"]) cpSync(join(root, "brain", f), join(site, f));
 
-// The page and the rules of the shortcut are never saved, so they are always the newest.
+// shortcut.html only leads old links to the app, so it is never saved.
 // The service worker saves the small files at once and the big engine files when they are first used.
 const all = (dir) => readdirSync(dir).flatMap((f) => statSync(join(dir, f)).isDirectory() ? all(join(dir, f)) : [relative(site, join(dir, f)).replaceAll("\\", "/")]);
-const small = all(site).filter((f) => !f.startsWith("vendor/") && !["sw.js", "shortcut.html", "prasamsa.txt"].includes(f)).sort();
+const small = all(site).filter((f) => !f.startsWith("vendor/") && !["sw.js", "shortcut.html"].includes(f)).sort();
 const version = hash("sha256", small.map((f) => f + hash("sha256", readFileSync(join(site, f)))).join() + readFileSync(join(site, "sw.js"))).slice(0, 12);
 const engines = hash("sha256", all(join(site, "vendor")).sort().map((f) => f + hash("sha256", readFileSync(join(site, f)))).join()).slice(0, 12);
 const csp = readFileSync(join(site, "index.html"), "utf8").match(/Content-Security-Policy" content="([^"]+)"/)[1];

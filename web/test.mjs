@@ -1,7 +1,8 @@
 // Tests the web app's parts that need no phone. Run: node web/test.mjs
 import assert from "node:assert/strict";
 import { Detector } from "./detector.js";
-import { cleanPhone, linkFor, readVcf } from "./hands.js";
+import { readFileSync } from "node:fs";
+import { byRules, cleanPhone, linkFor, readVcf } from "./hands.js";
 
 const noise = (seconds, loud) => Float32Array.from({ length: seconds * 16000 }, (_, i) => loud * Math.sin(i * 0.13) * (1 + Math.sin(i * 0.0021)) / 2);
 const run = (d, ...parts) => parts.flatMap((p) => { const out = []; for (let i = 0; i < p.length; i += 700) out.push(...d.feed(p.slice(i, i + 700))); return out; });
@@ -31,12 +32,12 @@ assert.deepEqual(run(room, Float32Array.from(word, (x, i) => x * 1.5 + fan[i]), 
 
 const now = new Date(2026, 11, 25, 22, 0);
 const t = (hour, minute, dayOffset) => ({ hour, minute, dayOffset });
-assert.equal(linkFor({ do: "alarm", time: t(6, 5, 1) }, now).url, "shortcuts://run-shortcut?name=Prasamsa%20Alarm&input=text&text=06%3A05");
+assert.equal(linkFor({ do: "alarm", time: t(6, 5, 1) }, now).url, "shortcuts://run-shortcut?name=input&input=text&text=alarm%20at%2006%3A05");
 assert.match(linkFor({ do: "alarm", time: t(6, 0, 2) }, now).error, /24 hours/);
 assert.match(linkFor({ do: "alarm", time: t(6, 0, 0) }, now).error, /passed/);
 const reminder = new URL(linkFor({ do: "reminder", text: "buy milk & \"bread\"", time: t(18, 0, 7) }, now).url);
-assert.deepEqual(JSON.parse(reminder.searchParams.get("text")), { text: "buy milk & \"bread\"", when: "2027-01-01 18:00" });
-assert.equal(linkFor({ do: "torch", on: false }).url, "shortcuts://run-shortcut?name=Prasamsa%20Torch%20Off");
+assert.equal(reminder.searchParams.get("text"), "remind me at 2027-01-01 18:00 to buy milk & \"bread\"");
+assert.equal(linkFor({ do: "torch", on: false }).url, "shortcuts://run-shortcut?name=input&input=text&text=torch%20off");
 assert.equal(linkFor({ do: "play", site: "youtube", query: "పాట & x" }).url, "youtube://www.youtube.com/results?search_query=" + encodeURIComponent("పాట & x"));
 assert.equal(linkFor({ do: "call", person: { name: "Mom", phone: "+919876543210" } }).url, "tel:+919876543210");
 assert.ok(linkFor({ do: "chat" }).error);
@@ -54,4 +55,16 @@ assert.equal(cleanPhone("javascript:alert(1)"), null);
 assert.equal(cleanPhone("12"), null);
 assert.deepEqual(readVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nN:Reddy;Mom;;;\r\nFN:Mom\\, home\r\nTEL;type=HOME:040 1234567\r\nTEL;type=CELL;type=VOICE:+91 98765 43210\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:No Number\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=E0=B0=85=E0=B0=AE=E0=B1=8D=E0=B0=AE\r\nitem1.TEL:99999 88888\r\nEND:VCARD"),
   [{ name: "Mom, home", phone: "+919876543210" }, { name: "అమ్మ", phone: "9999988888" }]);
+
+const rules = JSON.parse(readFileSync(new URL("./prasamsa.txt", import.meta.url), "utf8")), by = (s) => byRules(s, rules, now);
+for (const s of ["battery", "volume 50", "mute", "wifi off", "set a timer for 5 minutes", "note that the key is under the mat", "call ravi on whatsapp", "open chat with ravi", "open calculator", "pause the music"])
+  assert.deepEqual(by(s), { do: "phone", sentence: s, label: s[0].toUpperCase() + s.slice(1) }, s);
+assert.equal(by("what time is it").say.replace(/\s/g, " "), "It is 10:00 PM.");
+assert.equal(by("what is the date").say.replace(",", ""), "Today is Friday 25 December.");
+assert.equal(by("what are you doing").say, "Just waiting for you. Tell me what you need.");
+for (const s of ["call ravi", "message ravi hello", "open foobar", "open constructor", "who won the match", "update yourself"]) assert.equal(by(s), null, s);
+rules.apps.truecaller = "truecaller://"; rules.apps.bad = "javascript://x";
+assert.equal(by("open truecaller").app.url, "truecaller://");
+assert.equal(by("open bad").do, "phone", "never a script link");
+assert.equal(byRules("battery", null), null, "rules not loaded yet");
 console.log("web parts: all checks passed");

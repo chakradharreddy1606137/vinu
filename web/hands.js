@@ -1,5 +1,7 @@
 // What the app can make the phone do: only these fixed links, never one that a model wrote.
-const shortcut = (name, text) => `shortcuts://run-shortcut?name=${encodeURIComponent("Prasamsa " + name)}` + (text ? `&input=text&text=${encodeURIComponent(text)}` : "");
+// Contacts and phone controls go through the user's own Prasamsa shortcut (shortcut/make.py). Apple names it "input".
+export const ADD_HELPER = "https://www.icloud.com/shortcuts/61bc6aeb14944aa4bce7edc713854cd7";
+export const phone = (sentence, label) => ({ url: "shortcuts://run-shortcut?name=input&input=text&text=" + encodeURIComponent(sentence), label, helper: true });
 const two = (n) => String(n).padStart(2, "0");
 
 export function dateOf(time, now = new Date()) {
@@ -20,16 +22,34 @@ export function linkFor(d, now = new Date()) {
     return { url: "whatsapp://send?" + [to && "phone=" + waNumber(to), text && "text=" + text].filter(Boolean).join("&"), label: to ? "WhatsApp " + d.person.name : "Choose the person in WhatsApp" };
   }
   if (d.do === "call") return { url: "tel:" + d.person.phone, label: "Call " + d.person.name };
-  if (d.do === "torch") return { url: shortcut(d.on ? "Torch On" : "Torch Off"), label: d.on ? "Torch on" : "Torch off" };
+  if (d.do === "phone") return phone(d.sentence, d.label);
+  if (d.do === "torch") return phone(d.on ? "torch on" : "torch off", d.on ? "Torch on" : "Torch off");
   if (!d.time) return { error: "I can't do that one." };
   const when = dateOf(d.time, now);
   if (when <= now) return { error: "That time has already passed." };
   if (d.do === "alarm") {
     if (when - now > 864e5) return { error: "iPhone alarms can only be set for the next 24 hours." };
-    return { url: shortcut("Alarm", `${two(when.getHours())}:${two(when.getMinutes())}`), label: "Set the alarm" };
+    return phone(`alarm at ${two(when.getHours())}:${two(when.getMinutes())}`, "Set the alarm");
   }
   const at = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())} ${two(when.getHours())}:${two(when.getMinutes())}`;
-  return { url: shortcut("Reminder", JSON.stringify({ text: d.text, when: at })), label: "Add the reminder" };
+  return phone(`remind me at ${at} to ${d.text}`, "Add the reminder");
+}
+
+// The same rules the shortcut uses, for what the app's own rules do not know: battery, volume, timers, small talk and so on.
+const APP_LINK = /^[a-z][a-z0-9+.-]*:\/\//i, UNSAFE = /^(javascript|data|file|blob|vbscript):/i;
+export function byRules(sentence, data, now = new Date()) {
+  const rule = data?.rules?.find((r) => new RegExp(r.p, "i").test(sentence));
+  if (!rule) return null;
+  const fill = (t) => sentence.replace(new RegExp(rule.p, "i"), t), say = (text) => ({ do: "chat", done: true, say: text }), send = { do: "phone", sentence, label: sentence[0].toUpperCase() + sentence.slice(1) };
+  if (["update", "call", "message"].includes(rule.do)) return null; // the app has its own way
+  if (rule.do === "say") return say(fill(rule.s));
+  if (rule.do === "clock") return say(fill(rule.s).replace("{v}", /h/.test(rule.a) ? now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })));
+  if (rule.do === "app") {
+    const app = Object.hasOwn(data.apps, fill(rule.a).toLowerCase().replace(/[^a-z0-9]+/g, "")) && data.apps[fill(rule.a).toLowerCase().replace(/[^a-z0-9]+/g, "")];
+    if (!app) return null;
+    return APP_LINK.test(app) && !UNSAFE.test(app) ? { do: "open", app: { url: app, title: fill(rule.a) }, say: "Opening " + fill(rule.a) + "." } : send;
+  }
+  return send;
 }
 
 // People you can call. Safari cannot read the phone's contacts, so they are kept here, on this phone only.

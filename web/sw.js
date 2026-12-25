@@ -9,8 +9,11 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith("prasamsa-") && name !== APP && name !== ENGINES) await caches.delete(name);
+  const old = (await caches.keys()).filter((name) => name.startsWith("prasamsa-") && name !== APP && name !== ENGINES);
+  for (const name of old) await caches.delete(name);
   await self.clients.claim();
+  // An older version is on the screen: show the new one at once. The page opened moments ago, as only opening it looks for updates.
+  if (old.some((name) => name.startsWith("prasamsa-app-"))) for (const page of await self.clients.matchAll({ type: "window" })) page.navigate(page.url).catch(() => {});
 })()));
 
 // These headers let the engines use more than one processor core. GitHub Pages cannot send them itself.

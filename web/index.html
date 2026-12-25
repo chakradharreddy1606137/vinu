@@ -19,7 +19,7 @@
 <main>
   <button id="flower" type="button" disabled aria-label="Start or stop listening"><i></i><i></i><i></i><b></b></button>
   <p id="status" role="status">Getting ready…</p>
-  <div id="hint"><p>Prasamsa, call mummy</p><p>Prasamsa, open YouTube and play songs</p><p>Prasamsa, message mummy I will be late</p><p>Prasamsa, tell me a short story</p><p lang="te">ప్రశంస, వాట్సాప్ ఓపెన్ చెయ్యి</p><p><a href="shortcut.html">Use it from any screen</a></p></div>
+  <div id="hint"><p>Prasamsa, call mummy</p><p>Prasamsa, open YouTube and play songs</p><p>Prasamsa, message mummy I will be late</p><p>Prasamsa, tell me a short story</p><p lang="te">ప్రశంస, వాట్సాప్ ఓపెన్ చెయ్యి</p></div>
   <ol id="lines" aria-live="polite"></ol>
 </main>
 <footer>
@@ -31,8 +31,8 @@
 <dialog id="settings" aria-labelledby="stitle">
   <header><h2 id="stitle">Settings</h2><button id="close" type="button">Done</button></header>
   <section>
-    <h3>People to call and message</h3>
-    <p id="nopeople">Safari cannot read your contacts, so add the people you call or message. They stay on this phone.</p>
+    <h3>Extra people</h3>
+    <p id="nopeople">Not needed: your iPhone contacts are used. Add someone here only if they are not in your contacts.</p>
     <ul id="people"></ul>
     <form id="addperson">
       <input id="pname" maxlength="80" placeholder="Name, such as Mummy" aria-label="Name" autocomplete="off">
@@ -54,19 +54,13 @@
     <button id="brainget" type="button">Add the LLM</button>
   </section>
   <section>
-    <h3>Torch, alarms and reminders</h3>
-    <p>Apple does not let a web page do these, but your own Shortcuts can. In the Shortcuts app make four shortcuts with exactly these names:</p>
-    <dl>
-      <dt>Prasamsa Torch On</dt><dd>Set Flashlight: On</dd>
-      <dt>Prasamsa Torch Off</dt><dd>Set Flashlight: Off</dd>
-      <dt>Prasamsa Alarm</dt><dd>Create Alarm at Shortcut Input</dd>
-      <dt>Prasamsa Reminder</dt><dd>Get Dictionary from Shortcut Input. Add New Reminder: the value “text”, alert at the value “when”.</dd>
-    </dl>
+    <h3>Contacts and phone controls</h3>
+    <p>Calls, messages, volume, torch, alarms and notes use your own iPhone contacts and settings, with no internet.</p>
+    <button id="again" type="button">Allow access again</button>
   </section>
   <section>
-    <h3>Calling it by name</h3>
-    <p>While this app is open and listening, just say “Prasamsa”. When it is closed, or from any other screen, use the shortcut. It also knows all your contacts.</p>
-    <p><a href="shortcut.html">Use it from any screen</a></p>
+    <h3>Saying “Prasamsa” from any screen</h3>
+    <p>iPhone lets only you switch this on: Settings, Accessibility, Vocal Shortcuts. Choose “input”, type Prasamsa, say it three times.</p>
   </section>
   <section>
     <h3>Phone check</h3>

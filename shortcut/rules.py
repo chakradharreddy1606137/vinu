@@ -17,8 +17,10 @@ def rule(pattern, do, a="", b="", s=""):
 
 
 rule(r"^(?:update|update yourself|check for updates?|any updates?)$", "update")
+rule(r"^(?:set ?up|allow everything)$", "setup", s="Thank you. I can use your contacts and your phone now.")
 
 # ---- Calls and messages
+rule(r"^(?:open )?(?:the |my )?(?:whatsapp )?chat (?:with|of) (?:my )?(.+)$", "chat", "$1", s="Opening WhatsApp for {v}.")
 rule(r"^(?:whatsapp call|(?:video )?call|phone|ring) (?:to )?(?:my )?(.+?) (?:on|in|from) whatsapp$|^whatsapp call (?:to )?(?:my )?(.+)$", "chat", "$1$2", s="Opening WhatsApp for {v}. Tap the call button.")
 LEAD = r"^(?:open whatsapp,? (?:(?:and|then) )?)?(?:(?:type|send|write) )?(?:(?:a|an|the) )?(?:(?:whatsapp|text) )?(?:message|text|whatsapp(?! call\b)) (?:(?:on|in) whatsapp )?(?:to )?(?:my )?(?!(?:open|from|to|my|on|in)\b)"
 SAYING = r"[,:]? (?:(?:on|in) whatsapp )?(?:saying|that says|and say|and tell (?:him|her)|telling (?:him|her)|that)[,:]? "

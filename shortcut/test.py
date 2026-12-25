@@ -33,7 +33,7 @@ class Phone:
         self.files, self.link, self.hour, self.loads = {}, link, hour, 0  # link None: no internet
 
 
-def run(*spoken, phone=None):
+def run(*spoken, phone=None, sent=None):
     phone = phone or Phone()
     spoken, did, out, var = list(spoken), [], {}, {}
 
@@ -42,6 +42,8 @@ def run(*spoken, phone=None):
         if kind == "ActionOutput":
             assert ref["OutputUUID"] in out, "uses the result of an action that did not run"
             return out[ref["OutputUUID"]]
+        if kind == "ExtensionInput":
+            return sent
         return "NOW" if kind == "CurrentDate" else var.get(ref["VariableName"])
 
     def read(p):
@@ -143,6 +145,10 @@ def run(*spoken, phone=None):
                 var[p["WFVariableName"]] = read(p["WFInput"])
             elif name == "appendvariable":
                 var[p["WFVariableName"]] = (var.get(p["WFVariableName"]) or []) + read(p["WFInput"])
+            elif name == "filter.contacts" and "WFContentItemFilter" not in p:
+                assert p["WFContentItemLimitEnabled"] and p["WFContentItemLimitNumber"] == 1
+                did.append("contacts")
+                result = list(CONTACTS)[:1]
             elif name == "filter.contacts":
                 f = p["WFContentItemFilter"]["Value"]["WFActionParameterFilterTemplates"][0]
                 assert (f["Property"], f["Operator"]) == ("Name", 99)
@@ -294,6 +300,14 @@ for name, page in (("a login page", "<html>Sign in</html>"), ("a cut download", 
     check(name + " is not kept", (run("hello", phone=phone), phone.files["Prasamsa/rules.txt"] == NEW), (HELLO, True))
 phone.files["Prasamsa/rules.txt"] = NEW[:500]
 check("a damaged saved copy: the built-in rules", run("open YouTube", phone=phone), ["app YouTube"])
+
+# The home screen app sends a sentence: nothing is listened to.
+check("sent: set up", run(sent="set up", phone=Phone(LIVE)), ["contacts", "say Thank you. I can use your contacts and your phone now."])
+check("sent: call", run(sent="call mummy"), ["say Calling Amma.", "call +91 98765 43210"])
+check("sent: message", run(sent="message Ravi saying I'll be late & sorry"), ["say Opening WhatsApp for Ravi Kumar.", WA + "919876500001&text=I'll be late & sorry"])
+check("sent: chat", run(sent="open chat with Ravi"), ["say Opening WhatsApp for Ravi Kumar.", WA + "919876500001&text="])
+check("sent: reminder", run(sent="remind me at 2027-01-01 18:00 to meet Sam at the office"), ["reminder meet Sam at the office @ at 2027-01-01 18:00", "say Okay. I will remind you to meet Sam at the office at 2027-01-01 18:00."])
+check("sent: alarm", run(sent="alarm at 06:05"), ["alarm 06:05", "say Alarm set for 06:05."])
 
 # Whatever the rules file says, every kind of action and every app name in it must exist in the engine.
 kinds = {a["WFWorkflowActionParameters"].get("WFConditionalActionString") for a in ACTIONS if a["WFWorkflowActionParameters"].get("WFCondition") == 4}

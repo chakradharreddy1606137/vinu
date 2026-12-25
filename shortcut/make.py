@@ -8,7 +8,7 @@ the iPhone by itself. Contacts, messages and what you say never leave the phone 
 Only when this file changes: cp web/prasamsa.txt shortcut/builtin.txt, run it, and sign again (free, no account):
 curl --fail -H "Content-Type: application/octet-stream" --data-binary @shortcut/Prasamsa.plist -o shortcut/Prasamsa-signed.shortcut https://sign.shortcuty.app/api/v1/sign
 sha256sum -b shortcut/Prasamsa.plist shortcut/Prasamsa-signed.shortcut > shortcut/signed.sha256
-Apple keeps a copy of every signed shortcut; its page has the Add Shortcut button and is linked in web/shortcut.html.
+Apple keeps a copy of every signed shortcut; its page has the Add Shortcut button and is linked in web/hands.js.
 """
 import plistlib
 import os
@@ -37,6 +37,7 @@ def var(name):
 
 
 NOW = Ref({"Type": "CurrentDate"})
+INPUT = Ref({"Type": "ExtensionInput"})  # a sentence the home screen app sends
 
 
 def text(*parts):
@@ -194,7 +195,10 @@ keep("Do", words("unknown"))
 
 # ---- Listen, tidy the words, find the first rule that fits
 
-keep("Said", listen())
+with If(INPUT) as sent:
+    keep("Said", words(INPUT))
+    sent.otherwise()
+    keep("Said", listen())
 with Each(value("clean", var("Rules"))) as item:
     keep("Said", replace(value("f", item), value("r", item), var("Said")))
 with filled(var("Said")) as something:
@@ -295,6 +299,12 @@ with when("app"):
         known.otherwise()
         answer("noapp", var("A"))
 
+# ---- "Set up": touches each thing once, so that iPhone asks for all access now and not later
+
+with when("setup"):
+    do("filter.contacts", WFContentItemSortProperty="Name", WFContentItemSortOrder="A to Z", WFContentItemLimitEnabled=True, WFContentItemLimitNumber=1)
+    keep("Value", do("getbatterylevel"))
+
 # ---- Everything else
 
 with when("search"):
@@ -377,7 +387,7 @@ with If(var("Last"), contains=text(hour)) as checked:
 shortcut = {
     "WFWorkflowActions": actions, "WFWorkflowClientVersion": "3218.0.4.100", "WFWorkflowMinimumClientVersion": 900, "WFWorkflowMinimumClientVersionString": "900",
     "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59511, "WFWorkflowIconStartColor": 4292940544}, "WFWorkflowImportQuestions": [],
-    "WFWorkflowInputContentItemClasses": [], "WFWorkflowOutputContentItemClasses": [], "WFWorkflowTypes": [], "WFWorkflowHasOutputFallback": False, "WFWorkflowHasShortcutInputVariables": False,
+    "WFWorkflowInputContentItemClasses": ["WFStringContentItem"], "WFWorkflowOutputContentItemClasses": [], "WFWorkflowTypes": [], "WFWorkflowHasOutputFallback": False, "WFWorkflowHasShortcutInputVariables": True,
 }
 if __name__ == "__main__":
     with open(sys.argv[1], "wb") as f:
