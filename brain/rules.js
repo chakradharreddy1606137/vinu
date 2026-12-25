@@ -1,5 +1,5 @@
 // The checks that sit between the LLM and the phone.
-// The same file runs in the laptop test (Node) and in the iPhone app (JavaScriptCore),
+// The same file runs in the laptop test (Node), the web app and the native app (JavaScriptCore),
 // so what is tested here is exactly what ships.
 //
 // The LLM only says WHICH action and the free text. This file reads the time from the
@@ -114,6 +114,12 @@ var Rules = (function () {
     ["music", "Music", "music://", "music|మ్యూజిక్"],
     ["telegram", "Telegram", "tg://", "telegram|టెలిగ్రామ్"],
     ["linkedin", "LinkedIn", "linkedin://", "linkedin|లింక్డ్"],
+    ["facebook", "Facebook", "fb://", "facebook|ఫేస్బుక్"],
+    ["snapchat", "Snapchat", "snapchat://", "snapchat|స్నాప్చాట్"],
+    ["gmail", "Gmail", "googlegmail://", "gmail|జీమెయిల్"],
+    ["phonepe", "PhonePe", "phonepe://", "phonepe|phonepay|ఫోన్పే"],
+    ["calendar", "Calendar", "calshow://", "calendar|క్యాలెండర్"],
+    ["shortcuts", "Shortcuts", "shortcuts://", "shortcuts|షార్ట్కట్స్"],
     ["settings", "Settings", "app-settings:", "settings|సెట్టింగ్"]
   ];
   function findApp(text) {
@@ -168,6 +174,13 @@ var Rules = (function () {
     return scored.filter(function (x) { return x[0] === top; }).map(function (x) { return x[1]; });
   }
 
+  // Is this name, or its family word in the other language, in the user's own words?
+  function wasSaid(name, sentence) {
+    var key = nameKey(name), said = " " + nameKey(sentence), keys = [key];
+    FAMILY.forEach(function (group) { if (key.split(" ").some(function (w) { return group.indexOf(w) >= 0; })) keys = keys.concat(group); });
+    return keys.some(function (k) { return k.split(" ").some(function (w) { return w.length >= 2 && said.indexOf(" " + w.slice(0, 4)) >= 0; }); });
+  }
+
   var W = {
     alarm: /అలారం|అలారమ్|లేపు|లేపవా|\b(alarm|alaram|wake me|get me up|lepu)\b/,
     remind: /గుర్తు|రిమైండ|మర్చిపో|\b(remind\w*|gurtu\w*|don t let me forget)\b/,
@@ -176,14 +189,18 @@ var Rules = (function () {
     on: /ఆన్|వెయ్యి|వేయి|వెలిగించు|కావాలి|\b(on|veyyi|veyi|veliginchu)\b/,
     open: /తెరువు|తెరిచి|తెరవ|తెరచి|ఓపెన్|\b(open|launch|start|take me to|show me|go to|teruvu)\b/,
     call: /కాల్|ఫోన్|మాట్లాడాలి|\b(call|phone|ring|dial|matladali|talk to|speak to)\b/,
+    not: /వద్దు|\b(don t|do not|dont|never|vaddu)\b/,
+    song: /పాట|సాంగ్|\b(songs?|music|pa+ta(lu)?)\b/,
+    play: /ప్లే|\bplay\b/,
+    put: /పెట్టు|వెయ్యి|వేయి|వినిపించు|\b(pettu|veyyi|veyi|put on|start)\b/,
     past: /నిన్న|చేశా|చేసింది|చేసారు|చేశారు|కొన్నా|\b(called|rang|yesterday|ninna|chesanu|chesindi|chesadu)\b/
   };
 
   var TEXT = {
     te: { cannot: "అది నేను చేయలేను.", when: "ఎన్ని గంటలకి?", who: "ఎవరికి కాల్ చేయాలి?", noapp: "ఆ యాప్ నేను తెరవలేను.",
-      on: "టార్చ్ ఆన్ చేశాను.", off: "టార్చ్ ఆఫ్ చేశాను.", empty: "మళ్ళీ చెప్పండి." },
+      play: "ప్లే చేస్తున్నాను: ", on: "టార్చ్ ఆన్ చేశాను.", off: "టార్చ్ ఆఫ్ చేశాను.", okay: "సరే.", empty: "మళ్ళీ చెప్పండి." },
     en: { cannot: "I can't do that one.", when: "What time?", who: "Who should I call?", noapp: "I can't open that app.",
-      on: "Torch is on.", off: "Torch is off.", empty: "Please say that again." }
+      play: "Playing ", on: "Torch is on.", off: "Torch is off.", okay: "Okay.", empty: "Please say that again." }
   };
 
   function clock(t) {
@@ -198,8 +215,9 @@ var Rules = (function () {
   // sentence: what the user said. reply: the LLM's JSON text. now: {hour, minute}.
   // Always returns {do, say, confirm, lang, ...}. do is one of
   // alarm, reminder, torch, open, call (the app acts) or ask, chat, unsupported (it only speaks).
-  function decide(sentence, reply, now) {
-    var s = norm(sentence), te = /[\u0c00-\u0c7f]/.test(s) , t = te ? TEXT.te : TEXT.en, lang = te ? "te" : "en";
+  // english: true makes every answer English, whatever language was spoken.
+  function decide(sentence, reply, now, english) {
+    var s = norm(sentence), te = !english && /[\u0c00-\u0c7f]/.test(s), t = te ? TEXT.te : TEXT.en, lang = te ? "te" : "en";
     function out(kind, say, more) {
       var r = { do: kind, say: say, confirm: false, lang: lang };
       for (var k in more || {}) r[k] = more[k];
@@ -235,6 +253,11 @@ var Rules = (function () {
       var off = W.off.test(s), on = off ? false : W.on.test(s) ? true : got.on === true;
       return out("torch", on ? t.on : t.off, { on: on });
     }
+    if ((kind === "play" || kind === "open" || kind === "call") && W.not.test(s)) return out("chat", t.okay, { done: true });
+    if (kind === "play") {
+      var song = wantsSong(s) ? songIn(sentence) : null;
+      return song ? out("play", t.play + song.query + ".", song) : out("unsupported", t.cannot);
+    }
     if (kind === "open") {
       if (!W.open.test(s) || W.past.test(s)) return out("unsupported", t.cannot);
       // The app must be in the user's words, not invented by the model.
@@ -245,23 +268,40 @@ var Rules = (function () {
     if (kind === "call") {
       if (!W.call.test(s) || W.past.test(s)) return out("unsupported", t.cannot);
       var name = typeof got.name === "string" ? got.name.trim() : "";
-      if (!name) return out("ask", t.who);
+      if (!name || !wasSaid(name, sentence)) return out("ask", t.who); // never a person the LLM made up
       return out("call", te ? name + " కి కాల్ చేయనా?" : "Call " + name + "?", { name: name, confirm: true });
     }
     var said = typeof got.reply === "string" && got.reply.trim() ? got.reply.trim() : t.cannot;
     return out("chat", said);
   }
 
+  // "play songs", "ఒక పాట పెట్టు", "open YouTube and play Arijit songs"
+  function wantsSong(s) {
+    return !W.off.test(s) && !W.not.test(s) && !W.past.test(s) && (W.play.test(s) || (W.song.test(s) && W.put.test(s)));
+  }
+  function songIn(sentence) {
+    var app = findApp(sentence), site = app && (app.id === "spotify" || app.id === "music" && /apple|యాపిల్/i.test(sentence)) ? app.id : "youtube";
+    var query = " " + clean(sentence).replace(/[,.!?]+/g, " ").replace(/\s+/g, " ") + " ";
+    query = query.replace(/ (please|can you|open|launch|and|then|play|put on|start|pettu|veyyi|veyi|cheyi|chey|lo|in|on|from|me|for me|a|the|some|youtube|spotify|apple music)(?= )/gi, "")
+      .replace(/ (యూట్యూబ్|స్పాటిఫై|ఓపెన్|తెరిచి|తెరువు|ప్లే|పెట్టు|వెయ్యి|వేయి|వినిపించు|చేసి|చెయ్యి|చేయి|లో|ఒక|కొన్ని)(లో)?(?= )/g, "").trim();
+    return { site: site, query: query || "songs" };
+  }
+
   // "Yes" to a waiting question. A new request such as "call Suresh" must never count as
   // yes to "Call Ravi?", so a sentence with an action word only counts when it is very short.
   function answers(sentence, strong, weak) {
     var s = norm(sentence), count = s.trim().split(" ").length;
-    var action = [W.alarm, W.remind, W.torch, W.open, W.call].some(function (w) { return w.test(s); });
+    var action = [W.alarm, W.remind, W.torch, W.open, W.call, W.play].some(function (w) { return w.test(s); });
     if (strong.test(s)) return count <= (action ? 3 : 5);
     return weak.test(s) && !action && count <= 2;
   }
   function isNo(sentence) {
     return answers(sentence, /వద్దు|కాదు|క్యాన్సిల్|\b(no|nope|don t|cancel|vaddu|kadu)\b/, /ఆపు|లేదు|\b(stop|aapu|ledu)\b/);
+  }
+  // Without one of these words decide() never acts, so the sentence can go straight to conversation.
+  function mayAct(sentence) {
+    var s = norm(sentence);
+    return [W.alarm, W.remind, W.torch, W.open, W.call, W.play, W.song].some(function (w) { return w.test(s); });
   }
   // The plain commands need no LLM: answer at once, and still work if the LLM cannot load.
   // Returns the same JSON text the LLM would give, or null when the sentence needs the LLM.
@@ -279,7 +319,8 @@ var Rules = (function () {
       return text ? JSON.stringify({ do: "reminder", text: text }) : null;
     }
     if (W.alarm.test(s)) return JSON.stringify({ do: "alarm" });
-    if (W.past.test(s)) return null;
+    if (W.past.test(s) || W.not.test(s) && !W.off.test(s)) return null;
+    if (wantsSong(s)) return JSON.stringify({ do: "play" });
     if (W.torch.test(s) && (W.off.test(s) || W.on.test(s))) return JSON.stringify({ do: "torch", on: !W.off.test(s) });
     if (W.open.test(s) && findApp(sentence)) return JSON.stringify({ do: "open", app: findApp(sentence).title });
     if (W.call.test(s)) {
@@ -290,10 +331,34 @@ var Rules = (function () {
     return null;
   }
 
+  // Every word must belong to a yes, so "ok bye" or "yeah he is coming" overheard in the room never starts a call.
   function isYes(sentence) {
-    return !isNo(sentence) && answers(sentence, /అవును|సరే|ఓకే|\b(yes|yeah|yep|ok|okay|sure|avunu|sare)\b/,
-      /చెయ్యి|చేయి|పెట్టు|\b(do it|cheyi|chey|pettu)\b/);
+    var words = norm(sentence).trim().split(" ");
+    var yes = /^(yes|yeah|yep|ok|okay|sure|avunu|sare|అవును|సరే|ఓకే)$/, act = /^(cheyi|cheyyi|chey|pettu|call|do|go|చెయ్యి|చేయి|పెట్టు|కాల్)$/;
+    var extra = /^(it|him|her|them|please|ahead|ప్లీజ్|now)$/;
+    if (words.length > 4 || isNo(sentence)) return false;
+    return words.every(function (w) { return yes.test(w) || act.test(w) || extra.test(w); }) &&
+      (words.some(function (w) { return yes.test(w); }) || words.length > 1 && /^(do it|go ahead)/.test(words.join(" ")) || words.length <= 2 && /^(cheyi|cheyyi|chey|pettu|చెయ్యి|చేయి|పెట్టు)$/.test(words[words.length - 1]) && !/^(call|కాల్)$/.test(words[0]));
   }
+
+  // The speech model writes some English words by their sound ("col mummy", "what sap").
+  // For spoken sentences only, after the name is taken off.
+  function respell(sentence) {
+    return clean(sentence).replace(/^(col|kol|cal|kal|caal|kaal|coll|cole|korl|cawl)(?= )/i, "call")
+      .replace(/(^| )(col|kol|kaal|caal|coll)(?= (cheyi|chey|cheyyi|chesey|cheyandi)\b)/gi, "$1call")
+      .replace(/\b(what|whats|what s|wats|wat|watts)[' ]?s? ?(sap|sapp|app|ap|up)\b(?!\w)/gi, "whatsapp")
+      .replace(/^(opened|opens|opening)(?= )/i, "open").replace(/^(played|plays)(?= )/i, "play")
+      .replace(/\b(you|u) (tube|tub|tyub)\b/gi, "youtube").replace(/\binsta gram\b/gi, "instagram")
+      .replace(/\bto morrow\b/gi, "tomorrow").replace(/\b(tarch|torj|tortch|touch light)\b/gi, "torch").replace(/\bflash lite\b/gi, "flashlight");
+  }
+
+  // Did the microphone only pick up the app's own voice? spoken: what it said lately.
+  function isEcho(heard, spoken) {
+    var own = norm(spoken), words = norm(heard).trim().split(" ").filter(Boolean);
+    var same = words.filter(function (w) { return own.indexOf(" " + w + " ") >= 0 || w.length > 4 && own.indexOf(" " + w.slice(0, 4)) >= 0; }).length;
+    return words.length === 0 || same / words.length >= 0.5;
+  }
+  function isStop(sentence) { return /^ (please )?(stop|stop it|quiet|enough|be quiet|shut up|ఆపు|ఆపేయ్|చాలు|aapu|chalu) $/.test(norm(sentence)); }
 
   // The app's name, spoken first or last: "ప్రశంస, అమ్మకి కాల్ చెయ్యి". The speech model may spell it
   // a little differently each time, so near spellings count. Names like Prashanth must not.
@@ -328,7 +393,7 @@ var Rules = (function () {
     return { called: false, rest: words.join(" ") };
   }
 
-  return { clean: clean, wake: wake, guess: guess, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
+  return { clean: clean, wake: wake, respell: respell, isEcho: isEcho, isStop: isStop, mayAct: mayAct, guess: guess, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
     nameKey: nameKey, isYes: isYes, isNo: isNo };
 })();
 if (typeof module !== "undefined") module.exports = Rules;

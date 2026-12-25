@@ -1,5 +1,22 @@
 # Prasamsa: an offline voice agent for iPhone
 
+> **What is used now:** the web app in `web/`. It is opened once in iPhone Safari, saves itself on the phone and then
+> runs with no network and no laptop. The native app in `ios/` described below also builds, but needs installing from a
+> computer, so it is on hold. The rules in `brain/` are shared by both.
+>
+> | Part | In the web app |
+> |---|---|
+> | LLM | Qwen3.5 0.8B Q4 on llama.cpp (wllama), on the phone's GPU or processor |
+> | Ears | Shruti Telugu speech model on the Cactus Needle engine; own start and end detection |
+> | Mouth | The iPhone's own voices |
+> | Turn-taking | Speak over it to interrupt; it recognises its own echo |
+> | Hands | Opens apps, calls, plays songs by link; torch, alarms and reminders through the user's own Shortcuts |
+> | Offline | A service worker keeps the app and engines; the LLM file is kept in the browser's private storage |
+>
+> Tested in a desktop browser with computer-made voices: 119 of 120 sentences right (the rules were written with these
+> sentences in view, so new sentences will do a little worse), and a full spoken conversation with the server switched off.
+> Build: `node web/build.mjs`. Tests: `node brain/test_rules.mjs`, `node web/test.mjs`.
+
 Say **"Prasamsa"** (ప్రశంస) and then what you want: "Prasamsa, call mummy", "ప్రశంస, open WhatsApp". You speak Telugu, English or a mix. Everything is worked out
 on the phone: no server, no account, no internet.
 

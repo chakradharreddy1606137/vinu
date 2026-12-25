@@ -1,0 +1,267 @@
+import { Ears } from "./ears.js";
+import { Mouth } from "./mouth.js";
+import { Brain, MODEL } from "./brain.js";
+import { addPeople, cleanPhone, getPeople, linkFor, readVcf, removePerson } from "./hands.js";
+
+const $ = (id) => document.getElementById(id), R = window.Rules;
+const ears = new Ears(), mouth = new Mouth(), brain = new Brain();
+const OPEN_FOR = 10000; // after an answer you can go on for 10 seconds without saying the name
+let openUntil = 0, began = 0, beganWhileTalking = false, busy = false, wantMic = false, waiting = null, unfinished = null, talk = 0, lock = null, lastHeard = null;
+
+const setting = (key, value) => value === undefined ? localStorage.getItem(key) : localStorage.setItem(key, value);
+const english = () => setting("speak") !== "same";
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const mb = (n) => Math.round(n / 1e6) + " MB";
+
+// ---- What you see
+
+function status(text, mode) { $("status").textContent = text; if (mode) document.body.dataset.mode = mode; }
+function rest() {
+  if (busy) return;
+  if (ears.on && ears.detector.appIsTalking) status("Talking. Speak to interrupt", "speaking");
+  else if (ears.on) status("Say “Prasamsa”, then what you want", "listening");
+  else status($("flower").disabled ? "Getting ready…" : "Tap the flower and talk", "idle");
+}
+function add(text, mine) {
+  $("hint").hidden = true;
+  $("lines").append(el("li", { className: mine ? "mine" : "", textContent: text })); // textContent: never read as HTML
+  while ($("lines").children.length > 60) $("lines").firstChild.remove(); // only on the screen, never saved
+  $("lines").lastChild.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+function reply(text) { add(text); mouth.say(text); }
+function card(...buttons) { $("card").replaceChildren(...buttons); $("card").hidden = !buttons.length; }
+const button = (text, onclick, className = "") => el("button", { textContent: text, onclick, className, type: "button" });
+
+// ---- One sentence, spoken or typed
+
+let echo = false, clean = 0; // does this phone hear its own voice? Learned while it talks.
+async function heard(speech) {
+  const at = began, overTalk = beganWhileTalking;
+  for (let i = 0; busy && !overTalk && i < 40; i++) await new Promise((r) => setTimeout(r, 100)); // still finishing the last one
+  if (busy && !overTalk) return;
+  if (overTalk) {
+    const text = await ears.hear(speech).catch(() => ""), w = R.wake(text);
+    if (!w.called && R.isEcho(text, mouth.spoken)) { echo = true; return; }
+    talk++; mouth.stop();
+    if (R.isStop(w.rest)) return rest();
+    for (let i = 0; busy && i < 40; i++) await new Promise((r) => setTimeout(r, 100));
+    if (w.called || waiting || text.trim().split(/\s+/).length > 1) await handle(R.respell(w.rest) || "hello");
+    return rest();
+  }
+  busy = true; status("Thinking…", "thinking");
+  let next = null;
+  try {
+    const t = performance.now(), text = await ears.hear(speech), w = R.wake(text);
+    lastHeard = { seconds: speech.length / 16000, ms: Math.round(performance.now() - t) };
+    w.rest = R.respell(w.rest);
+    const answering = waiting && (R.isYes(w.rest) || R.isNo(w.rest));
+    // Talk that is not meant for the app is dropped here: not shown, not kept.
+    if (w.called || answering || at < openUntil) {
+      if (w.rest) next = w.rest;
+      else if (w.called) { mouth.stop(); forget(); reply("I'm listening."); }
+    }
+  } catch (e) { add(e.message); }
+  busy = false;
+  if (next) await handle(next);
+  rest();
+}
+
+async function think(sentence) {
+  const now = new Date(), plain = R.guess(sentence);
+  if (!plain && !(brain.ready && R.mayAct(sentence))) return { do: "talk" };
+  const json = plain || await brain.answer(sentence);
+  return R.decide(sentence, json, { hour: now.getHours(), minute: now.getMinutes() }, english());
+}
+
+export async function handle(raw) {
+  const sentence = R.wake(raw).rest;
+  if (!sentence || busy) return;
+  busy = true; mouth.stop(); add(sentence, true); status("Thinking…", "thinking");
+  try {
+    if (waiting) {
+      const asked = waiting;
+      if (R.isNo(sentence)) return cancel();
+      if (R.isYes(sentence)) return act(asked);
+      waiting = null;
+    }
+    card();
+    let full = sentence, d = await think(full);
+    if (unfinished && ["chat", "talk", "unsupported", "ask"].includes(d.do)) { full = R.clean(unfinished + " " + sentence); d = await think(full); } // "set an alarm" + "six in the morning"
+    unfinished = d.do === "ask" ? full : null;
+    if (d.do === "talk" || d.do === "chat" && !d.done && brain.ready) await converse(sentence);
+    else if (d.do === "call") askToCall(d);
+    else if (d.confirm) ask(d, d.say);
+    else act(d);
+  } catch (e) { reply(e.message || "Something went wrong."); }
+  finally { busy = false; rest(); }
+}
+
+// Anything that is not a command: the LLM talks with you, one sentence at a time.
+async function converse(sentence) {
+  if (!brain.ready) return reply(Brain.crashed() ? "I can only do commands now. The LLM did not fit in memory." : "I can do commands now. To talk with me, add the LLM once in Settings.");
+  const mine = ++talk, telugu = !english() && /[\u0c00-\u0c7f]/.test(sentence);
+  let line = null;
+  await brain.chat(sentence, telugu ? "Telugu" : "English", (text) => {
+    if (mine !== talk || !text) return;
+    if (line) line.textContent += " " + text; else { add(text); line = $("lines").lastChild; status("Talking. Speak to interrupt", "speaking"); }
+    mouth.say(text, true);
+  }, () => mine !== talk);
+}
+
+// An unanswered question goes away by itself, so a "yes" said much later means nothing.
+let expiry = 0;
+function wait(d) { waiting = d; clearTimeout(expiry); expiry = setTimeout(forget, 25000); }
+function forget() { if (waiting) { waiting = null; card(); } }
+
+function ask(d, question) {
+  const link = linkFor(d);
+  if (link.error) return reply(link.error);
+  card(goLink(link, "Yes"), button("No", cancel));
+  wait(d);
+  reply(question);
+}
+// The question names the person who will really be called.
+function askToCall(d) {
+  const people = getPeople(), found = R.matchContacts(d.name, people.map((p) => p.name)).map((i) => people[i]);
+  const te = d.lang === "te";
+  if (!found.length) {
+    card(button("Add " + d.name, () => { openSettings(); $("pname").value = d.name; $("pphone").focus(); }));
+    reply(te ? `${d.name} నంబర్ నా దగ్గర లేదు.` : `I don't have a number for ${d.name}.`);
+  } else if (found.length === 1) { add(found[0].phone); ask({ ...d, person: found[0] }, te ? `${found[0].name} కి కాల్ చేయనా?` : `Call ${found[0].name}?`); }
+  else { card(...found.slice(0, 6).map((p) => goLink({ url: "tel:" + p.phone, label: `${p.name} ${p.phone}` }))); reply(te ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose."); }
+}
+function cancel() { const te = waiting?.lang === "te"; waiting = null; card(); reply(te ? "సరే, వదిలేశాను." : "Okay, cancelled."); }
+
+// A real link always stays on the screen: iPhone may refuse to leave the page unless you tap.
+function goLink(link, text) { return el("a", { href: link.url, textContent: text || link.label, className: "go", onclick: () => { waiting = null; } }); }
+function act(d) {
+  waiting = null;
+  if (["ask", "chat", "unsupported"].includes(d.do)) { card(); return reply(d.say); }
+  const link = linkFor(d);
+  if (link.error) { card(); return reply(link.error); }
+  card(goLink(link));
+  openUntil = 0; // done: say the name again for the next thing
+  add(d.do === "call" ? "Calling " + d.person.name + "…" : d.confirm || d.do === "torch" ? link.label + "…" : d.say);
+  window.dispatchEvent(new CustomEvent("prasamsa-go", { detail: link.url, cancelable: true })) && (location.href = link.url);
+}
+
+// ---- Microphone
+
+async function listen() {
+  mouth.unlock();
+  wantMic = true;
+  try {
+    await ears.start((e) => {
+      if (e.type === "started") {
+        beganWhileTalking = ears.detector.appIsTalking;
+        if (beganWhileTalking && !echo && clean > 1) { talk++; mouth.stop(); } // surely you, so be quiet at once
+        began = Date.now(); if (!busy) status("Listening…", "hearing");
+      }
+      else heard(e.speech);
+    }, () => { status("The microphone was taken. Tap the flower.", "idle"); });
+    openUntil = Date.now() + OPEN_FOR;
+    lock = await navigator.wakeLock?.request("screen").catch(() => null); // stay awake, so the name is always heard
+    rest();
+  } catch (e) {
+    wantMic = false;
+    status(e.name === "NotAllowedError" ? "Please allow the microphone, then tap again" : e.message, "idle");
+  }
+}
+function hush() { wantMic = false; forget(); ears.stop(); mouth.stop(); lock?.release().catch(() => {}); lock = null; rest(); }
+
+mouth.onChange = (talking) => { if (talking) { if (!ears.detector.appIsTalking) beganWhileTalking = false; } else if (ears.on && ears.detector.appIsTalking && !beganWhileTalking) clean++;
+  ears.detector.appIsTalking = talking; if (!talking) openUntil = Math.max(openUntil, Date.now() + (waiting || unfinished ? 2 : 1) * OPEN_FOR * (ears.on ? 1 : 0));
+  rest(); };
+$("flower").onclick = () => ears.on ? hush() : listen();
+$("say").onsubmit = (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; mouth.unlock(); handle(t); };
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { forget(); const again = wantMic; ears.stop(); mouth.stop(); wantMic = again; } // iPhone does not let a hidden page listen
+  else if (wantMic) listen(); else rest();
+});
+(function pulse() { document.documentElement.style.setProperty("--level", ears.on ? Math.min(1, ears.detector.level * 12).toFixed(2) : 0); requestAnimationFrame(pulse); })();
+
+// ---- Settings
+
+function showPeople() {
+  $("people").replaceChildren(...getPeople().map((p) => el("li", {}, el("span", { textContent: `${p.name}  ${p.phone}` }), button("Remove", () => { removePerson(p); showPeople(); }))));
+  $("nopeople").hidden = getPeople().length > 0;
+}
+function openSettings() { showPeople(); showBrain(); $("settings").showModal(); check(); }
+$("gear").onclick = openSettings;
+$("close").onclick = () => $("settings").close();
+$("addperson").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("pname").value.trim().slice(0, 80), phone = cleanPhone($("pphone").value);
+  if (!name || !phone) { $("pnote").textContent = "Please give a name and a phone number."; return; }
+  addPeople([{ name, phone }]); $("pname").value = $("pphone").value = ""; $("pnote").textContent = name + " is saved on this phone."; showPeople();
+};
+$("vcf").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const found = f.size < 3e7 ? readVcf(await f.text()) : [];
+  if (found.length) addPeople(found);
+  $("pnote").textContent = found.length ? `${found.length} people added. They stay on this phone.` : "No phone numbers found in that file.";
+  e.target.value = ""; showPeople();
+};
+$("type").onclick = () => { $("say").hidden = !$("say").hidden; if (!$("say").hidden) $("text").focus(); };
+$("speak").value = english() ? "english" : "same";
+$("speak").onchange = (e) => setting("speak", e.target.value);
+$("auto").checked = setting("auto") !== "0";
+$("auto").onchange = (e) => setting("auto", e.target.checked ? "1" : "0");
+
+function showBrain(text) {
+  $("braintext").textContent = text || (brain.ready ? `${MODEL.name} is on. It handles unusual sentences.`
+    : Brain.crashed() ? "Safari ran out of memory with the LLM last time, so it is off. Plain commands still work."
+    : `Plain commands work without it. For unusual sentences you can add ${MODEL.name} (${MODEL.mb} MB, once, on Wi-Fi).`);
+  $("brainget").hidden = brain.ready || !!text;
+  if (text && $("card").firstChild?.id === "getbrain") $("card").firstChild.textContent = text;
+  $("brainget").textContent = Brain.crashed() ? "Try again" : "Add the LLM";
+}
+async function loadBrain() {
+  showBrain("Starting…");
+  try { await brain.load((got, total) => showBrain(got < total ? `Getting the LLM: ${mb(got)} of ${mb(total)}. Keep this page open.` : "Starting the LLM…")); showBrain(); }
+  catch (e) { showBrain(); $("braintext").textContent = "The LLM could not start: " + e.message; }
+}
+$("brainget").onclick = () => { Brain.forgive(); loadBrain(); };
+
+// What this phone can do, so a problem can be found without a computer.
+async function check() {
+  const saved = await caches.keys().then((all) => all.find((n) => n.startsWith("prasamsa-engines-"))).then((n) => n ? caches.open(n).then((c) => c.keys()) : []).catch(() => []);
+  const rows = {
+    "Saved for offline use": navigator.serviceWorker?.controller && saved.length >= 3 ? "yes" : "not yet, open it once more with internet",
+    "Speech engine": $("flower").disabled ? "not ready" : "ready",
+    "Last sentence": lastHeard ? `${lastHeard.seconds.toFixed(1)} s heard in ${lastHeard.ms} ms` : "none yet",
+    "Telugu voice": mouth.voice("te") ? "yes" : "no: Settings, Accessibility, Read & Speak, Voices, Telugu",
+    "English voice": mouth.voice("en") ? "yes" : "no",
+    "LLM": brain.ready ? `on (${brain.gpu ? "GPU" : "processor"})` : Brain.crashed() ? "stopped by Safari" : "off",
+    "Several cores": window.crossOriginIsolated ? "yes" : "no", "GPU": navigator.gpu ? "yes" : "no",
+    "Opened from": matchMedia("(display-mode: standalone)").matches ? "Home Screen" : "browser",
+  };
+  $("check").replaceChildren(...Object.entries(rows).flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+}
+
+// ---- Start
+
+async function start() {
+  if (navigator.serviceWorker) {
+    await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+    await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 15000))]);
+    if (!window.crossOriginIsolated && !sessionStorage.getItem("again")) { sessionStorage.setItem("again", "1"); return location.reload(); } // the saved copy brings the headers
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  window.speechSynthesis?.getVoices();
+  try { await ears.load((got, total) => status(total && got < total ? `Getting the speech engine: ${mb(got)} of ${mb(total)}` : "Starting the speech engine…", "loading")); }
+  catch (e) { return status(e.message + " Check the internet and open again.", "idle"); }
+  $("flower").disabled = false;
+  rest();
+  if (!Brain.crashed()) {
+    if (await brain.saved().catch(() => false)) loadBrain();
+    else {
+      const get = button(`Add my LLM, so we can talk (${MODEL.mb} MB, once, on Wi-Fi)`, async () => { get.disabled = true; await loadBrain(); if ($("card").firstChild === get) card(); if (brain.ready) reply("I am ready. Talk to me."); });
+      get.id = "getbrain"; card(get);
+    }
+  }
+  if (setting("auto") !== "0") listen();
+}
+export { ears, mouth, brain, think, heard };
+start();

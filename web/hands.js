@@ -1,0 +1,61 @@
+// What the app can make the phone do: only these fixed links, never one that a model wrote.
+const shortcut = (name, text) => `shortcuts://run-shortcut?name=${encodeURIComponent("Prasamsa " + name)}` + (text ? `&input=text&text=${encodeURIComponent(text)}` : "");
+const two = (n) => String(n).padStart(2, "0");
+
+export function dateOf(time, now = new Date()) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + time.dayOffset, time.hour, time.minute);
+}
+// Returns { url, label } or { error }.
+export function linkFor(d, now = new Date()) {
+  if (d.do === "open") return { url: d.app.url, label: "Open " + d.app.title };
+  if (d.do === "play") {
+    const q = encodeURIComponent(d.query);
+    if (d.site === "spotify") return { url: "spotify:search:" + q, label: "Play on Spotify" };
+    if (d.site === "music") return { url: "music://music.apple.com/in/search?term=" + q, label: "Play on Apple Music" };
+    return { url: "youtube://www.youtube.com/results?search_query=" + q, label: "Play on YouTube" };
+  }
+  if (d.do === "call") return { url: "tel:" + d.person.phone, label: "Call " + d.person.name };
+  if (d.do === "torch") return { url: shortcut(d.on ? "Torch On" : "Torch Off"), label: d.on ? "Torch on" : "Torch off" };
+  if (!d.time) return { error: "I can't do that one." };
+  const when = dateOf(d.time, now);
+  if (when <= now) return { error: "That time has already passed." };
+  if (d.do === "alarm") {
+    if (when - now > 864e5) return { error: "iPhone alarms can only be set for the next 24 hours." };
+    return { url: shortcut("Alarm", `${two(when.getHours())}:${two(when.getMinutes())}`), label: "Set the alarm" };
+  }
+  const at = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())} ${two(when.getHours())}:${two(when.getMinutes())}`;
+  return { url: shortcut("Reminder", JSON.stringify({ text: d.text, when: at })), label: "Add the reminder" };
+}
+
+// People you can call. Safari cannot read the phone's contacts, so they are kept here, on this phone only.
+export function cleanPhone(raw) {
+  const n = String(raw).split(/[;,xX#]/)[0].replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+  return /^\+?\d{3,15}$/.test(n) ? n : null;
+}
+export function readVcf(text) {
+  const people = [];
+  const unquote = (line) => {
+    const at = line.indexOf(":"), value = line.slice(at + 1);
+    if (!/QUOTED-PRINTABLE/i.test(line.slice(0, at))) return value;
+    try { return decodeURIComponent(value.replace(/%/g, "%25").replace(/=([0-9A-F]{2})/gi, "%$1")); } catch { return value; }
+  };
+  for (const card of text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split(/BEGIN:VCARD/i).slice(1)) {
+    const lines = card.split("\n"), find = (key) => lines.filter((l) => new RegExp(`^(item\\d+\\.)?${key}[;:]`, "i").test(l));
+    const name = unquote(find("FN")[0] || ":").replace(/\\([,;\\])/g, "$1").trim().slice(0, 80);
+    const tel = find("TEL"), best = tel.find((l) => /cell|mobile|iphone/i.test(l)) || tel[0], phone = best && cleanPhone(unquote(best).replace(/^tel:/i, ""));
+    if (name && phone) people.push({ name, phone });
+  }
+  return people;
+}
+const KEY = "people";
+export function getPeople() {
+  try { return JSON.parse(localStorage.getItem(KEY) || "[]").filter((p) => typeof p.name === "string" && cleanPhone(p.phone)); } catch { return []; }
+}
+export function addPeople(more) {
+  const all = getPeople();
+  for (const p of more) if (!all.some((q) => q.name === p.name && q.phone === p.phone)) all.push(p);
+  all.sort((a, b) => a.name.localeCompare(b.name));
+  localStorage.setItem(KEY, JSON.stringify(all.slice(0, 5000)));
+  return all;
+}
+export function removePerson(p) { localStorage.setItem(KEY, JSON.stringify(getPeople().filter((q) => q.name !== p.name || q.phone !== p.phone))); }

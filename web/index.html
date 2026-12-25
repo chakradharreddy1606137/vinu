@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#17121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Prasamsa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="loading">
+<header><h1>Prasamsa</h1><button id="gear" type="button">Settings</button></header>
+<main>
+  <button id="flower" type="button" disabled aria-label="Start or stop listening"><i></i><i></i><i></i><b></b></button>
+  <p id="status" role="status">Getting ready…</p>
+  <div id="hint"><p>Prasamsa, call mummy</p><p>Prasamsa, open YouTube and play songs</p><p>Prasamsa, tell me a short story</p><p lang="te">ప్రశంస, వాట్సాప్ ఓపెన్ చెయ్యి</p></div>
+  <ol id="lines" aria-live="polite"></ol>
+</main>
+<footer>
+  <div id="card" hidden></div>
+  <button id="type" type="button">Type instead</button>
+  <form id="say" hidden><input id="text" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Or type it here" aria-label="Type a request"><button>Send</button></form>
+</footer>
+
+<dialog id="settings" aria-labelledby="stitle">
+  <header><h2 id="stitle">Settings</h2><button id="close" type="button">Done</button></header>
+  <section>
+    <h3>People to call</h3>
+    <p id="nopeople">Safari cannot read your contacts, so add the people you call. They stay on this phone.</p>
+    <ul id="people"></ul>
+    <form id="addperson">
+      <input id="pname" maxlength="80" placeholder="Name, such as Mummy" aria-label="Name" autocomplete="off">
+      <input id="pphone" type="tel" maxlength="25" placeholder="Phone number" aria-label="Phone number" autocomplete="off">
+      <button>Add person</button>
+    </form>
+    <label class="file">Add from a contacts file (.vcf)<input id="vcf" type="file" accept=".vcf,text/vcard,text/x-vcard"></label>
+    <p id="pnote" role="status"></p>
+  </section>
+  <section>
+    <h3>Talking</h3>
+    <label>Answers in <select id="speak"><option value="english">English always</option><option value="same">The language I used</option></select></label>
+    <label><input id="auto" type="checkbox"> Start listening when the app opens</label>
+  </section>
+  <section>
+    <h3>LLM on this phone</h3>
+    <p id="braintext"></p>
+    <button id="brainget" type="button">Add the LLM</button>
+  </section>
+  <section>
+    <h3>Torch, alarms and reminders</h3>
+    <p>Apple does not let a web page do these, but your own Shortcuts can. In the Shortcuts app make four shortcuts with exactly these names:</p>
+    <dl>
+      <dt>Prasamsa Torch On</dt><dd>Set Flashlight: On</dd>
+      <dt>Prasamsa Torch Off</dt><dd>Set Flashlight: Off</dd>
+      <dt>Prasamsa Alarm</dt><dd>Create Alarm at Shortcut Input</dd>
+      <dt>Prasamsa Reminder</dt><dd>Get Dictionary from Shortcut Input. Add New Reminder: the value “text”, alert at the value “when”.</dd>
+    </dl>
+  </section>
+  <section>
+    <h3>Calling it by name</h3>
+    <p>While this app is open and listening, just say “Prasamsa”. When it is closed, iPhone can listen for your own phrases without Siri: Settings, Accessibility, Vocal Shortcuts.</p>
+  </section>
+  <section>
+    <h3>Phone check</h3>
+    <dl id="check"></dl>
+    <p><a href="notices.txt">Software used and licences</a></p>
+  </section>
+</dialog>
+<script src="rules.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

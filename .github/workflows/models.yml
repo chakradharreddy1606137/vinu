@@ -1,9 +1,6 @@
 name: Compare small LLMs
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [brain/**, cases*.jsonl, .github/workflows/models.yml]
 permissions:
   contents: read
 jobs:

@@ -14,3 +14,5 @@ ios/Tests/clip.wav
 ios/Tests/clip_te.wav
 ios/Tests/name_*.wav
 linux/
+web/vendor/
+site/

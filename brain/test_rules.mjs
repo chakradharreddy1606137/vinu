@@ -55,6 +55,34 @@ assert.equal(R.findApp("open chats").id, "whatsapp");
 assert.equal(R.findApp("open chatgpt").id, "chatgpt");
 assert.deepEqual(who("mummy"), ["Mom"]);
 assert.deepEqual(who("మమ్మీ"), ["Mom"]);
+const run = (say, english) => R.decide(say, R.guess(say), { hour: 10, minute: 0 }, english);
+for (const [say, site, query] of [["open youtube and play songs", "youtube", "songs"], ["play arijit singh songs", "youtube", "arijit singh songs"],
+  ["play some music on spotify", "spotify", "music"], ["యూట్యూబ్ ఓపెన్ చేసి పాటలు ప్లే చెయ్యి", "youtube", "పాటలు"], ["ఒక పాట పెట్టు", "youtube", "పాట"], ["youtube lo pawan kalyan songs play chey", "youtube", "pawan kalyan songs"]]) {
+  const d = run(say);
+  assert.deepEqual([d.do, d.site, d.query], ["play", site, query], say);
+}
+for (const say of ["stop the song", "don't play songs", "don't open whatsapp", "do not call ravi"]) assert.equal(R.guess(say), null, say);
+for (const [say, reply] of [["don't open whatsapp", '{"do":"open","app":"WhatsApp"}'], ["don't call ravi", '{"do":"call","name":"Ravi"}'], ["రవికి కాల్ చెయ్యొద్దు వద్దు", '{"do":"call","name":"Ravi"}']])
+  assert.equal(R.decide(say, reply, { hour: 1, minute: 0 }).do, "chat", say);
+assert.equal(run("open youtube").do, "open");
+assert.equal(run("open music").app.id, "music");
+assert.equal(run("torch వెయ్యి").do, "torch");
+assert.equal(run("రేపు పొద్దున ఆరు గంటలకి అలారం పెట్టు", true).say, "Set an alarm for tomorrow 6:00 AM?");
+assert.equal(R.isYes("play songs"), false);
+for (const [say, want] of [["col mummy", "call mummy"], ["open what sap", "open whatsapp"], ["open whats app", "open whatsapp"], ["open what's app", "open whatsapp"], ["remind me to morrow", "remind me tomorrow"],
+  ["amma ki col cheyi", "amma ki call cheyi"], ["open you tube", "open youtube"], ["what is the time", "what is the time"], ["opened youtube and play songs", "open youtube and play songs"], ["my colleague", "my colleague"], ["what app is this", "whatsapp is this"], ["ప్రశంస రవి", "ప్రశంస రవి"]])
+  assert.equal(R.respell(say), want, say);
+for (const say of ["call ravi", "అలారం పెట్టు", "torch", "play songs"]) assert.equal(R.mayAct(say), true, say);
+for (const say of ["tell me a story", "how are you", "నాకు బోర్ కొడుతోంది"]) assert.equal(R.mayAct(say), false, say);
+const own = "Once there was a small bird who lived near a quiet river.";
+for (const say of ["once there was a small bird", "small bard who live near the river", ""]) assert.equal(R.isEcho(say, own), true, say);
+for (const say of ["prasamsa call mummy", "stop", "what about tomorrow"]) assert.equal(R.isEcho(say, own), false, say);
+assert.equal(R.isStop("stop!"), true); assert.equal(R.isStop("stop the torch"), false);
+for (const say of ["okay see you tomorrow", "yeah he is coming home", "okay thanks a lot", "ok bye", "yes tell me", "call", "call suresh"]) assert.equal(R.isYes(say), false, say);
+for (const say of ["yes", "Yes please.", "okay call her", "do it", "go ahead", "అవును", "సరే చెయ్యి", "కాల్ చెయ్యి అవును", "avunu cheyi", "చెయ్యి"]) assert.equal(R.isYes(say), true, say);
+const named = (say, name) => R.decide(say, JSON.stringify({ do: "call", name }), { hour: 1, minute: 0 }).do;
+assert.equal(named("call the plumber", "Mom"), "ask");
+for (const [say, name] of [["అమ్మకి కాల్ చెయ్యి", "Mom"], ["call mummy", "Mom"], ["రవికి ఫోన్ చెయ్యి", "Ravi"], ["ring my cousin deepak", "Deepak"]]) assert.equal(named(say, name), "call", say);
 for (const other of ["call suresh", "సురేష్ కి కాల్ చెయ్యి", "సరే సురేష్ కి కాల్ చెయ్యి", "అలారం పెట్టు", "open youtube"]) assert.ok(!R.isYes(other), other);
 for (const yes of ["చెయ్యి", "అవును", "ok do it", "avunu call cheyi"]) assert.ok(R.isYes(yes), yes);
 assert.ok(R.isNo("వద్దు") && R.isNo("cancel it") && !R.isNo("torch aapu"));
