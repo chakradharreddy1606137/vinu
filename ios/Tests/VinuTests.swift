@@ -1,6 +1,5 @@
 import AVFoundation
 import XCTest
-@testable import Vinu
 
 final class VoiceDetectorTests: XCTestCase {
     private func sound(_ seconds: Double, _ level: Float) -> [Float] {
@@ -38,7 +37,7 @@ final class VoiceDetectorTests: XCTestCase {
 @MainActor
 final class RulesTests: XCTestCase {
     private func rules() throws -> Rules {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "rules", withExtension: "js"))
+        let url = try XCTUnwrap(Bundle(for: VoiceDetectorTests.self).url(forResource: "rules", withExtension: "js"))
         return try Rules(source: String(contentsOf: url, encoding: .utf8))
     }
 
@@ -78,20 +77,20 @@ final class RulesTests: XCTestCase {
 final class SpeechTests: XCTestCase {
     /// The build makes this clip with the Mac's own voice, just before the tests.
     func testARealSentenceIsHeard() async throws {
-        let clip = Bundle(for: SpeechTests.self).url(forResource: "clip", withExtension: "wav")
+        let clip = Bundle(for: VoiceDetectorTests.self).url(forResource: "clip", withExtension: "wav")
         let file = try AVAudioFile(forReading: try XCTUnwrap(clip))
         XCTAssertEqual(file.processingFormat.sampleRate, 16_000)
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
         try file.read(into: buffer)
         let samples = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
-        let model = try XCTUnwrap(Bundle.main.url(forResource: "shruti-telugu", withExtension: "cact"))
+        let model = try XCTUnwrap(Bundle(for: VoiceDetectorTests.self).url(forResource: "shruti-telugu", withExtension: "cact"))
         let text = try await SpeechToText(modelURL: model).text(from: samples)
         print("HEARD:", text)
         XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
     func testSpeechFileLoadsAndReadsAudio() async throws {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "shruti-telugu", withExtension: "cact"))
+        let url = try XCTUnwrap(Bundle(for: VoiceDetectorTests.self).url(forResource: "shruti-telugu", withExtension: "cact"))
         let ears = try SpeechToText(modelURL: url)
         let silence = try await ears.text(from: [Float](repeating: 0, count: 16_000))
         XCTAssertLessThan(silence.count, 40)

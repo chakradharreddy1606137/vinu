@@ -1,11 +1,6 @@
 import Foundation
 import llama
 
-struct AppError: LocalizedError {
-    let errorDescription: String?
-    init(_ text: String) { errorDescription = text }
-}
-
 /// Part 1 and 2: the brain (Qwen 3.5 2B) running in the llama.cpp engine.
 /// Every call runs on one private queue, because the engine is not thread safe.
 final class LLM: @unchecked Sendable {
@@ -36,11 +31,7 @@ final class LLM: @unchecked Sendable {
     init(modelPath: String, promptStart: String, promptEnd: String, grammar: String) throws {
         llama_backend_init()
         var modelSettings = llama_model_default_params()
-        #if targetEnvironment(simulator)
-        modelSettings.n_gpu_layers = 0
-        #else
-        modelSettings.n_gpu_layers = 99
-        #endif
+        modelSettings.n_gpu_layers = 99 // everything on the graphics chip
         guard let model = llama_model_load_from_file(modelPath, modelSettings) else {
             throw AppError("The LLM file could not be loaded.")
         }

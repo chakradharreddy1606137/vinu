@@ -33,8 +33,6 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Support/Vinu-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/Vendor/cactus/ios-arm64
-        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(PROJECT_DIR)/Vendor/cactus/ios-sim-arm64
-        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         OTHER_LDFLAGS: [-lcactus, -lc++]
         GENERATE_INFOPLIST_FILE: "NO"
     info:
@@ -52,22 +50,41 @@ targets:
         NSContactsUsageDescription: Vinu finds the person you ask to call. Contacts stay on this phone.
         NSRemindersFullAccessUsageDescription: Vinu adds the reminders you ask for.
         NSAlarmKitUsageDescription: Vinu sets the alarms you ask for.
+  # llama.cpp ships no simulator library, so the tests build the other parts on their own.
   VinuTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources:
+      - Tests
+      - App/AppError.swift
+      - App/Rules.swift
+      - App/VoiceDetector.swift
+      - App/Ears.swift
+      - App/Hands.swift
+      - path: ../brain
+        includes: [rules.js]
+        buildPhase: resources
+      - path: Vendor/shruti-telugu.cact
+        buildPhase: resources
     dependencies:
-      - target: Vinu
+      - sdk: JavaScriptCore.framework
+      - sdk: Accelerate.framework
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_OBJC_BRIDGING_HEADER: Support/Vinu-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus
-        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/Vendor/cactus/ios-sim-arm64
+        EXCLUDED_ARCHS: x86_64
+        OTHER_LDFLAGS: [-lcactus, -lc++]
 schemes:
   Vinu:
     build:
       targets:
         Vinu: all
+  VinuTests:
+    build:
+      targets:
         VinuTests: [test]
     test:
       targets: [VinuTests]
