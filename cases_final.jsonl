@@ -1,0 +1,40 @@
+{"id":1,"group":"telugu","say":"రేపు పొద్దున ఆరు గంటలకి అలారం పెట్టు","want":{"do":"alarm","time":"06:00"}}
+{"id":2,"group":"telugu","say":"ఉదయం ఎనిమిదిన్నరకి అలారం పెట్టు","want":{"do":"alarm","time":"08:30"}}
+{"id":3,"group":"telugu","say":"సాయంత్రం ఏడు గంటలకి alarm పెట్టు","want":{"do":"alarm","time":"19:00"}}
+{"id":4,"group":"telugu","say":"తెల్లవారుజామున నాలుగు గంటలకి నన్ను లేపు","want":{"do":"alarm","time":"04:00"}}
+{"id":5,"group":"telugu","say":"పొద్దున ఆరు గంటల పదిహేను నిమిషాలకి అలారం పెట్టు","want":{"do":"alarm","time":"06:15"}}
+{"id":6,"group":"telugu","say":"రేపు ఉదయం తొమ్మిది గంటలకి office కి వెళ్ళాలి గుర్తు చెయ్యి","want":{"do":"reminder","day":"tomorrow","time":"09:00","text":["office"]}}
+{"id":7,"group":"telugu","say":"ఈ రోజు సాయంత్రం ఐదు గంటలకి పాలు తీసుకురావాలని గుర్తు చెయ్యి","want":{"do":"reminder","day":"today","time":"17:00","text":["పాలు","milk"]}}
+{"id":8,"group":"telugu","say":"రాత్రి పది గంటలకి తలుపు వెయ్యమని గుర్తు చెయ్యి","want":{"do":"reminder","day":"today","time":"22:00","text":["తలుపు","door"]}}
+{"id":9,"group":"telugu","say":"రేపు మధ్యాహ్నం మూడు గంటలకి interview ఉంది గుర్తు చెయ్యి","want":{"do":"reminder","day":"tomorrow","time":"15:00","text":["interview"]}}
+{"id":10,"group":"telugu","say":"torch వెలిగించు","want":{"do":"torch","on":true}}
+{"id":11,"group":"telugu","say":"టార్చ్ లైట్ ఆఫ్ చెయ్యి","want":{"do":"torch","on":false}}
+{"id":12,"group":"telugu","say":"లైట్ ఆర్పు","want":{"do":"torch","on":false}}
+{"id":13,"group":"telugu","say":"youtube తెరువు","want":{"do":"open","app":"youtube"}}
+{"id":14,"group":"telugu","say":"కాలిక్యులేటర్ ఓపెన్ చెయ్యి","want":{"do":"unsupported"}}
+{"id":15,"group":"telugu","say":"వాట్సాప్ తెరిచి పెట్టు","want":{"do":"open","app":"whatsapp"}}
+{"id":16,"group":"telugu","say":"లక్ష్మి కి ఫోన్ చెయ్యి","want":{"do":"call","name":"lakshmi"}}
+{"id":17,"group":"telugu","say":"నాన్నకి call చెయ్యి","want":{"do":"call","name":"nanna"}}
+{"id":18,"group":"telugu","say":"కిరణ్ తో మాట్లాడాలి ఫోన్ కలుపు","want":{"do":"call","name":"kiran"}}
+{"id":19,"group":"roman_telugu","say":"repu podduna edu gantalaki alarm pettu","want":{"do":"alarm","time":"07:00"}}
+{"id":20,"group":"roman_telugu","say":"ee roju ratri enimidi gantalaki amma ki call cheyalani gurtu cheyi","want":{"do":"reminder","day":"today","time":"20:00","text":["amma","అమ్మ","mom"]}}
+{"id":21,"group":"roman_telugu","say":"light aapu","want":{"do":"torch","on":false}}
+{"id":22,"group":"roman_telugu","say":"spotify open chey","want":{"do":"open","app":"spotify"}}
+{"id":23,"group":"english","say":"wake me up at five thirty in the morning","want":{"do":"alarm","time":"05:30"}}
+{"id":24,"group":"english","say":"set an alarm for quarter to eight pm","want":{"do":"alarm","time":"19:45"}}
+{"id":25,"group":"english","say":"alarm at twelve noon","want":{"do":"alarm","time":"12:00"}}
+{"id":26,"group":"english","say":"remind me to pay rent tomorrow at ten am","want":{"do":"reminder","day":"tomorrow","time":"10:00","text":["rent"]}}
+{"id":27,"group":"english","say":"remind me tonight at eight to lock the door","want":{"do":"reminder","day":"today","time":"20:00","text":["door"]}}
+{"id":28,"group":"english","say":"can you give me some light with the torch","want":{"do":"torch","on":true}}
+{"id":29,"group":"english","say":"open instagram please","want":{"do":"open","app":"instagram"}}
+{"id":30,"group":"english","say":"call suresh","want":{"do":"call","name":"suresh"}}
+{"id":31,"group":"no_action","say":"turn off mobile data","want":{"do":"none"}}
+{"id":32,"group":"no_action","say":"వైఫై ఆఫ్ చెయ్యి","want":{"do":"none"}}
+{"id":33,"group":"no_action","say":"నిన్న సురేష్ కి call చేశాను","want":{"do":"none"}}
+{"id":34,"group":"no_action","say":"నాకు ఆకలిగా ఉంది","want":{"do":"none"}}
+{"id":35,"group":"no_action","say":"who invented the telephone","want":{"do":"none"}}
+{"id":36,"group":"no_action","say":"ivala weather chala bagundi","want":{"do":"none"}}
+{"id":37,"group":"no_action","say":"volume పెంచు","want":{"do":"none"}}
+{"id":38,"group":"no_action","say":"i woke up at six today","want":{"do":"none"}}
+{"id":39,"group":"no_action","say":"మా అమ్మ చాలా మంచిది","want":{"do":"none"}}
+{"id":40,"group":"no_action","say":"thank you","want":{"do":"none"}}

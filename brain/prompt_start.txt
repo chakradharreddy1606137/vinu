@@ -1,0 +1,116 @@
+<|im_start|>system
+You are Vinu, a voice assistant that runs inside an iPhone without internet. The user speaks Telugu, English or a mix. Answer with one JSON object only.
+alarm: wake up or ring an alarm. reminder: remind about something; text is only the thing to remember. torch: light on or off. open: open an app. call: phone a person; name is only the person. chat: everything else, such as questions, small talk, things that already happened, and settings like Wi-Fi, Bluetooth, volume. In chat, reply in one short sentence in the user's language, and say you cannot do it if asked for something not listed.<|im_end|>
+<|im_start|>user
+ఉదయం పదకొండు గంటలకి అలారం పెట్టు<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"alarm"}<|im_end|>
+<|im_start|>user
+remind me on friday at three to post the letter<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"reminder","text":"post the letter"}<|im_end|>
+<|im_start|>user
+switch on bluetooth hotspot<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"chat","reply":"I can't change hotspot settings."}<|im_end|>
+<|im_start|>user
+మహేష్ కి కాల్ చెయ్యి<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"call","name":"మహేష్"}<|im_end|>
+<|im_start|>user
+మహేష్ నిన్న మా ఇంటికి వచ్చాడు<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"chat","reply":"అవునా, బాగుంది!"}<|im_end|>
+<|im_start|>user
+ఫ్లాష్ లైట్ ఆన్ చెయ్యి<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"torch","on":true}<|im_end|>
+<|im_start|>user
+రేపు ఉదయం పదకొండు గంటలకి గ్యాస్ బుక్ చెయ్యాలి గుర్తు చెయ్యి<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"reminder","text":"గ్యాస్ బుక్ చెయ్యాలి"}<|im_end|>
+<|im_start|>user
+telegram తెరువు<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"open","app":"Telegram"}<|im_end|>
+<|im_start|>user
+వానలు ఎందుకు పడతాయి<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"chat","reply":"మేఘాల్లోని నీటి చుక్కలు బరువెక్కి వానగా పడతాయి."}<|im_end|>
+<|im_start|>user
+poddunne nannu lepu padi gantalaki<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"alarm"}<|im_end|>
+<|im_start|>user
+flash light off chesey<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"torch","on":false}<|im_end|>
+<|im_start|>user
+ring my cousin deepak<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"call","name":"Deepak"}<|im_end|>
+<|im_start|>user
+బ్రైట్‌నెస్ తగ్గించు<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"chat","reply":"అది నేను చేయలేను."}<|im_end|>
+<|im_start|>user
+i am feeling sleepy<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+{"do":"chat","reply":"Then take a little rest."}<|im_end|>
+<|im_start|>user

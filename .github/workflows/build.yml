@@ -1,0 +1,42 @@
+name: Build iPhone app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the rules
+        run: node brain/test_rules.mjs
+      - name: Get the engines and speech model
+        run: sh ios/fetch_deps.sh
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Test in the iPhone simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
+          xcodebuild test -project Vinu.xcodeproj -scheme Vinu -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: unre|Test Case|TEST|BUILD|failed"
+      - name: Build for a real iPhone, unsigned
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build -project Vinu.xcodeproj -scheme Vinu -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD|failed"
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Vinu.app Payload/
+          zip -qry Vinu.ipa Payload && ls -lh Vinu.ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Vinu-iPhone-app
+          path: ios/Vinu.ipa
+          retention-days: 7

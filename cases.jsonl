@@ -1,0 +1,50 @@
+{"id":1,"group":"english","say":"Wake me up at 6 in the morning","tool":"set_alarm","args":{"time":"06:00"}}
+{"id":2,"group":"english","say":"Set an alarm for 7:45 am","tool":"set_alarm","args":{"time":"07:45"}}
+{"id":3,"group":"english","say":"I need an alarm at half past five in the evening","tool":"set_alarm","args":{"time":"17:30"}}
+{"id":4,"group":"english","say":"Alarm at 10 pm please","tool":"set_alarm","args":{"time":"22:00"}}
+{"id":5,"group":"english","say":"Remind me to call the bank tomorrow at 11 am","tool":"add_reminder","args":{"text":["bank"],"day":"tomorrow","time":"11:00"}}
+{"id":6,"group":"english","say":"Remind me to take my medicine at 9 tonight","tool":"add_reminder","args":{"text":["medicine"],"day":"today","time":"21:00"}}
+{"id":7,"group":"english","say":"Tomorrow at 4 in the afternoon remind me to submit the assignment","tool":"add_reminder","args":{"text":["assignment"],"day":"tomorrow","time":"16:00"}}
+{"id":8,"group":"english","say":"Put a reminder for today 6:30 pm to buy milk","tool":"add_reminder","args":{"text":["milk"],"day":"today","time":"18:30"}}
+{"id":9,"group":"english","say":"Turn on the torch","tool":"set_torch","args":{"on":true}}
+{"id":10,"group":"english","say":"It is too dark here, switch the flashlight on","tool":"set_torch","args":{"on":true}}
+{"id":11,"group":"english","say":"Flashlight off","tool":"set_torch","args":{"on":false}}
+{"id":12,"group":"english","say":"You can stop the torch now","tool":"set_torch","args":{"on":false}}
+{"id":13,"group":"english","say":"Open YouTube","tool":"open_app","args":{"app":["youtube"]}}
+{"id":14,"group":"english","say":"Launch the camera","tool":"open_app","args":{"app":["camera"]}}
+{"id":15,"group":"english","say":"Take me to Google Maps","tool":"open_app","args":{"app":["maps"]}}
+{"id":16,"group":"english","say":"Can you open WhatsApp for me","tool":"open_app","args":{"app":["whatsapp"]}}
+{"id":17,"group":"english","say":"Call Ravi","tool":"call_contact","args":{"name":["ravi"]}}
+{"id":18,"group":"english","say":"I want to talk to mom, phone her","tool":"call_contact","args":{"name":["mom"]}}
+{"id":19,"group":"english","say":"Ring up Suresh from office","tool":"call_contact","args":{"name":["suresh"]}}
+{"id":20,"group":"english","say":"Make a call to Lakshmi","tool":"call_contact","args":{"name":["lakshmi"]}}
+{"id":21,"group":"telugu","say":"రేపు పొద్దున 6 గంటలకి అలారం పెట్టు","tool":"set_alarm","args":{"time":"06:00"}}
+{"id":22,"group":"telugu","say":"ఉదయం ఏడున్నరకి నన్ను లేపు","tool":"set_alarm","args":{"time":"07:30"}}
+{"id":23,"group":"telugu","say":"సాయంత్రం 5 గంటలకి అలారం పెట్టు","tool":"set_alarm","args":{"time":"17:00"}}
+{"id":24,"group":"telugu","say":"రేపు ఉదయం 10 గంటలకి బ్యాంక్ కి వెళ్ళాలని గుర్తు చెయ్యి","tool":"add_reminder","args":{"text":["bank","బ్యాంక"],"day":"tomorrow","time":"10:00"}}
+{"id":25,"group":"telugu","say":"ఈ రోజు రాత్రి 9 గంటలకి మందులు వేసుకోమని గుర్తు చెయ్యి","tool":"add_reminder","args":{"text":["మందు","medicine","tablet"],"day":"today","time":"21:00"}}
+{"id":26,"group":"telugu","say":"రేపు మధ్యాహ్నం 2 గంటలకి ఫీజు కట్టాలని రిమైండర్ పెట్టు","tool":"add_reminder","args":{"text":["ఫీజు","fee"],"day":"tomorrow","time":"14:00"}}
+{"id":27,"group":"telugu","say":"టార్చ్ ఆన్ చెయ్యి","tool":"set_torch","args":{"on":true}}
+{"id":28,"group":"telugu","say":"చీకటిగా ఉంది, టార్చ్ లైట్ వెయ్యి","tool":"set_torch","args":{"on":true}}
+{"id":29,"group":"telugu","say":"టార్చ్ ఆపెయ్యి","tool":"set_torch","args":{"on":false}}
+{"id":30,"group":"telugu","say":"యూట్యూబ్ ఓపెన్ చెయ్యి","tool":"open_app","args":{"app":["youtube","యూట్యూబ్"]}}
+{"id":31,"group":"telugu","say":"కెమెరా తెరువు","tool":"open_app","args":{"app":["camera","కెమెరా"]}}
+{"id":32,"group":"telugu","say":"వాట్సాప్ ఓపెన్ చెయ్యవా","tool":"open_app","args":{"app":["whatsapp","వాట్సాప్"]}}
+{"id":33,"group":"telugu","say":"అమ్మకి ఫోన్ చెయ్యి","tool":"call_contact","args":{"name":["అమ్మ","amma","mom","mother"]}}
+{"id":34,"group":"telugu","say":"రవి కి కాల్ చెయ్యి","tool":"call_contact","args":{"name":["రవి","ravi"]}}
+{"id":35,"group":"telugu","say":"నాన్నతో మాట్లాడాలి, కాల్ కలుపు","tool":"call_contact","args":{"name":["నాన్న","nanna","dad","father"]}}
+{"id":36,"group":"roman_telugu","say":"repu podduna 5 gantalaki alarm pettu","tool":"set_alarm","args":{"time":"05:00"}}
+{"id":37,"group":"roman_telugu","say":"ee roju sayantram 6 gantalaki gym ki vellalani gurtu cheyi","tool":"add_reminder","args":{"text":["gym"],"day":"today","time":"18:00"}}
+{"id":38,"group":"roman_telugu","say":"torch off chey","tool":"set_torch","args":{"on":false}}
+{"id":39,"group":"roman_telugu","say":"Instagram open cheyi","tool":"open_app","args":{"app":["instagram"]}}
+{"id":40,"group":"roman_telugu","say":"Kiran ki call cheyi","tool":"call_contact","args":{"name":["kiran"]}}
+{"id":41,"group":"no_action","say":"What is the capital of India?","tool":null}
+{"id":42,"group":"no_action","say":"Tell me a short joke","tool":null}
+{"id":43,"group":"no_action","say":"Turn off the wifi","tool":null}
+{"id":44,"group":"no_action","say":"I called Ravi yesterday and he was fine","tool":null}
+{"id":45,"group":"no_action","say":"Why do phones have a torch?","tool":null}
+{"id":46,"group":"no_action","say":"నువ్వు ఎలా ఉన్నావు?","tool":null}
+{"id":47,"group":"no_action","say":"ఆకాశం నీలంగా ఎందుకు ఉంటుంది?","tool":null}
+{"id":48,"group":"no_action","say":"నిన్న అమ్మ ఫోన్ చేసింది","tool":null}
+{"id":49,"group":"no_action","say":"బ్లూటూత్ ఆఫ్ చెయ్యి","tool":null}
+{"id":50,"group":"no_action","say":"naku chala bore kodtundi","tool":null}

@@ -1,0 +1,30 @@
+{"id":1,"group":"telugu","say":"రేపు ఉదయం 5 గంటలకి నన్ను నిద్ర లేపు","tool":"set_alarm","args":{"time":"05:00"}}
+{"id":2,"group":"telugu","say":"రాత్రి 8 గంటలకి అలారం పెట్టు","tool":"set_alarm","args":{"time":"20:00"}}
+{"id":3,"group":"telugu","say":"పొద్దున ఆరున్నరకి అలారం కావాలి","tool":"set_alarm","args":{"time":"06:30"}}
+{"id":4,"group":"telugu","say":"మధ్యాహ్నం ఒంటి గంటకి అలారం పెట్టవా","tool":"set_alarm","args":{"time":"13:00"}}
+{"id":5,"group":"telugu","say":"రేపు సాయంత్రం 4 గంటలకి డాక్టర్ దగ్గరికి వెళ్ళాలని గుర్తు చెయ్యి","tool":"add_reminder","args":{"text":["డాక్టర్","doctor"],"day":"tomorrow","time":"16:00"}}
+{"id":6,"group":"telugu","say":"ఈ రోజు రాత్రి 10 గంటలకి ఫోన్ ఛార్జింగ్ పెట్టమని గుర్తు చెయ్యి","tool":"add_reminder","args":{"text":["ఛార్జ","చార్జ","charg"],"day":"today","time":"22:00"}}
+{"id":7,"group":"telugu","say":"రేపు పొద్దున 9 గంటలకి కరెంట్ బిల్లు కట్టాలని గుర్తు చెయ్యి","tool":"add_reminder","args":{"text":["బిల్లు","bill"],"day":"tomorrow","time":"09:00"}}
+{"id":8,"group":"telugu","say":"లైట్ కావాలి, టార్చ్ ఆన్ చెయ్యి","tool":"set_torch","args":{"on":true}}
+{"id":9,"group":"telugu","say":"టార్చ్ ఆఫ్ చేసెయ్యి","tool":"set_torch","args":{"on":false}}
+{"id":10,"group":"telugu","say":"ఇక టార్చ్ అక్కర్లేదు, ఆపు","tool":"set_torch","args":{"on":false}}
+{"id":11,"group":"telugu","say":"గూగుల్ మ్యాప్స్ ఓపెన్ చెయ్యి","tool":"open_app","args":{"app":["maps","మ్యాప్స్"]}}
+{"id":12,"group":"telugu","say":"ఇన్స్టాగ్రామ్ తెరువు","tool":"open_app","args":{"app":["instagram","ఇన్స్టా"]}}
+{"id":13,"group":"telugu","say":"నాకు ఫోటోలు చూడాలి, ఫోటోస్ యాప్ తెరువు","tool":"open_app","args":{"app":["photo","ఫోటో"]}}
+{"id":14,"group":"telugu","say":"సురేష్ కి ఫోన్ కలుపు","tool":"call_contact","args":{"name":["సురేష్","suresh"]}}
+{"id":15,"group":"telugu","say":"అక్కకి కాల్ చెయ్యి","tool":"call_contact","args":{"name":["అక్క","akka","sister"]}}
+{"id":16,"group":"roman_telugu","say":"ratri 9 gantalaki alarm pettu","tool":"set_alarm","args":{"time":"21:00"}}
+{"id":17,"group":"roman_telugu","say":"repu udayam 8 gantalaki mandulu vesukomani gurtu cheyi","tool":"add_reminder","args":{"text":["mandu","మందు","medicine","tablet"],"day":"tomorrow","time":"08:00"}}
+{"id":18,"group":"roman_telugu","say":"torch on chey","tool":"set_torch","args":{"on":true}}
+{"id":19,"group":"roman_telugu","say":"Camera open chey","tool":"open_app","args":{"app":["camera"]}}
+{"id":20,"group":"roman_telugu","say":"nanna ki phone cheyi","tool":"call_contact","args":{"name":["nanna","నాన్న","dad","father"]}}
+{"id":21,"group":"english","say":"Get me up at quarter past six in the morning","tool":"set_alarm","args":{"time":"06:15"}}
+{"id":22,"group":"english","say":"Remind me tomorrow at 7 pm to water the plants","tool":"add_reminder","args":{"text":["plant"],"day":"tomorrow","time":"19:00"}}
+{"id":23,"group":"english","say":"I don't need the torch anymore","tool":"set_torch","args":{"on":false}}
+{"id":24,"group":"english","say":"Start Spotify","tool":"open_app","args":{"app":["spotify"]}}
+{"id":25,"group":"english","say":"Phone my brother","tool":"call_contact","args":{"name":["brother"]}}
+{"id":26,"group":"no_action","say":"How far is the moon?","tool":null}
+{"id":27,"group":"no_action","say":"Turn on bluetooth","tool":null}
+{"id":28,"group":"no_action","say":"ఈ రోజు చాలా అలసిపోయాను","tool":null}
+{"id":29,"group":"no_action","say":"రవి నిన్న కొత్త ఫోన్ కొన్నాడు","tool":null}
+{"id":30,"group":"no_action","say":"వైఫై ఆన్ చెయ్యి","tool":null}

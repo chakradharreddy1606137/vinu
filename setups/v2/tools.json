@@ -1,0 +1,110 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "set_alarm",
+      "description": "Set an alarm that rings at a clock time, or wake the user up.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "24-hour clock time as HH:MM, from 00:00 to 23:59"
+          }
+        },
+        "required": [
+          "time"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_reminder",
+      "description": "Remind the user to do something at a given day and time.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to be reminded about, in the user's own words"
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "today",
+              "tomorrow"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "description": "24-hour clock time as HH:MM, from 00:00 to 23:59"
+          }
+        },
+        "required": [
+          "text",
+          "day",
+          "time"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_torch",
+      "description": "Turn the phone's torch (flashlight) on or off.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "true to turn on, false to turn off"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "open_app",
+      "description": "Open any app on the phone, built-in or installed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "App name in English"
+          }
+        },
+        "required": [
+          "app"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "call_contact",
+      "description": "Start a phone call to a person in the user's contacts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The contact's name as the user said it"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  }
+]

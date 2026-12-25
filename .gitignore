@@ -1,0 +1,12 @@
+engine/
+models/
+results/
+engine.log
+__pycache__/
+.env*
+ios/Vendor/
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/*.xcodeproj/
+ios/Support/Info.plist
