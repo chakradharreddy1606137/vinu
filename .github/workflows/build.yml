@@ -1,8 +1,6 @@
 name: Build iPhone app
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch: # the native app, built only when asked
 permissions:
   contents: read
 concurrency:

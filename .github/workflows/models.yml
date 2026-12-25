@@ -1,0 +1,43 @@
+name: Compare small LLMs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [brain/**, cases*.jsonl, .github/workflows/models.yml]
+permissions:
+  contents: read
+jobs:
+  exam:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: qwen-0.8b, url: "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf", sha: bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517, chat: qwen }
+          - { name: lfm-350m, url: "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q8_0.gguf", sha: be036a757295e550098b85e13f6af2735d0fa73b41e1156a40c7d8e8e32a5766, chat: plain }
+          - { name: gemma-270m, url: "https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q8_0.gguf", sha: d156a5159f2f79c1b1d53c7c1cc20f1ff28ab8d00f17a292620aad13399b9698, chat: gemma }
+          - { name: lfm-1.2b, url: "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf", sha: b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5, chat: plain }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node brain/test_rules.mjs && node brain/test_guess.mjs
+      - name: Get the engine and the LLM
+        env:
+          URL: ${{ matrix.url }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          curl -fsSL --retry 3 -o model.gguf "$URL" & curl -fsSL --retry 3 -o llama.tgz https://github.com/ggml-org/llama.cpp/releases/download/b13709/llama-b13709-bin-ubuntu-x64.tar.gz
+          wait
+          echo "$SHA  model.gguf" | sha256sum -c -
+          echo "6e81430f8bfb9dc2f9e9f5d3441e9968207486a23ddf1647714fce43ab1db2d8  llama.tgz" | sha256sum -c -
+          mkdir -p linux && tar xzf llama.tgz -C linux
+      - name: Exam
+        env:
+          CHAT: ${{ matrix.chat }}
+        run: |
+          export LLAMA_SERVER=$(find "$PWD/linux" -name llama-server -type f | head -1)
+          node brain/test_brain.mjs model.gguf | tee exam.txt
+          while read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done < <(grep '^cases' exam.txt)

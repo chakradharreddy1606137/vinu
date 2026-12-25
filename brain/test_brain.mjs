@@ -6,40 +6,24 @@ import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { check, wanted } from "./score.mjs";
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, "..");
 const R = createRequire(import.meta.url)("./rules.js");
 const read = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const start = read(join(here, "prompt_start.txt")), end = read(join(here, "prompt_end.txt"));
+// Other models use other marks around each turn. The words stay the same.
+const gemma = process.env.CHAT === "gemma", plain = process.env.CHAT === "plain";
+const marks = (s) => {
+  if (gemma || plain) s = s.replaceAll("<think>\n\n</think>\n\n", "");
+  if (gemma) s = s.replace(/<\|im_start\|>system\n([^]*?)<\|im_end\|>\n<\|im_start\|>user\n/, "<start_of_turn>user\n$1\n\n")
+    .replaceAll("<|im_start|>assistant", "<start_of_turn>model").replaceAll("<|im_start|>", "<start_of_turn>").replaceAll("<|im_end|>", "<end_of_turn>");
+  return s;
+};
+const start = marks(read(join(here, "prompt_start.txt"))), end = marks(read(join(here, "prompt_end.txt")));
 const grammar = read(join(here, "grammar.gbnf"));
 const model = process.argv[2] || join(root, "models", "Qwen3.5-2B-Q4_K_M.gguf");
 const url = "http://127.0.0.1:8138", now = { hour: 0, minute: 1 };
-const KINDS = { set_alarm: "alarm", add_reminder: "reminder", set_torch: "torch", open_app: "open", call_contact: "call" };
-
-function wanted(c) {
-  if (c.want) return c.want;
-  if (!c.tool) return { do: "none" };
-  return { ...c.args, do: KINDS[c.tool] };
-}
-const has = (text, words) => [words].flat().some((w) => String(text).toLowerCase().includes(w.toLowerCase()));
-function check(want, got) {
-  const acts = ["alarm", "reminder", "torch", "open", "call"].includes(got.do);
-  if (want.do === "none" || want.do === "unsupported") return acts ? "false_action" : "ok";
-  if (!acts) return "no_action";
-  if (got.do !== want.do) return "wrong_action";
-  if (want.time) {
-    const t = got.time, hhmm = `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`;
-    if (hhmm !== want.time) return "wrong_time";
-    if (want.day && t.dayOffset !== (want.day === "tomorrow" ? 1 : 0)) return "wrong_day";
-  }
-  if (want.text && !has(got.text, want.text)) return "wrong_text";
-  if ("on" in want && got.on !== want.on) return "wrong_on_off";
-  if (want.app && !has(got.app.id, want.app)) return "wrong_app";
-  if (want.name && ![want.name].flat().some((n) => R.matchContacts(got.name, [n]).length)) return "wrong_name";
-  return "ok";
-}
-
 const log = createWriteStream(join(root, "engine.log"));
-const engine = spawn(join(root, "engine", "llama-server.exe"),
+const engine = spawn(process.env.LLAMA_SERVER || join(root, "engine", "llama-server.exe"),
   ["-m", model, "--host", "127.0.0.1", "--port", "8138", "-c", "4096", "-ngl", "99", "-np", "1"]);
 engine.stdout.pipe(log); engine.stderr.pipe(log);
 const lists = {}, results = {};
@@ -61,7 +45,7 @@ try {
   for (const file of ["cases.jsonl", "cases_new.jsonl", "cases_final.jsonl"]) {
     const rows = [];
     for (const c of read(join(root, file)).trim().split("\n").map((l) => JSON.parse(l))) {
-      const [reply, ms] = await ask(c.say), got = R.decide(c.say, reply, now), result = check(wanted(c), got);
+      const [reply, ms] = await ask(c.say), got = R.decide(c.say, reply, now), result = check(R, wanted(c), got);
       rows.push({ ...c, reply, got, result, ms });
     }
     const groups = {};

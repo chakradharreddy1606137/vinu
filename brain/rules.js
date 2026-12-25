@@ -263,6 +263,33 @@ var Rules = (function () {
   function isNo(sentence) {
     return answers(sentence, /వద్దు|కాదు|క్యాన్సిల్|\b(no|nope|don t|cancel|vaddu|kadu)\b/, /ఆపు|లేదు|\b(stop|aapu|ledu)\b/);
   }
+  // The plain commands need no LLM: answer at once, and still work if the LLM cannot load.
+  // Returns the same JSON text the LLM would give, or null when the sentence needs the LLM.
+  function guess(sentence) {
+    var s = norm(sentence), said = clean(sentence).replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim(), text;
+    if (/^ ?(who|what|why|how|when|where|did|does|is|are)\b/.test(s)) return null;
+    if (W.remind.test(s)) {
+      text = said.replace(/^(please )?(can you )?(remind me|set a reminder|put a reminder|reminder)( to| that| for)?/i, " ")
+        .replace(/(రిమైండర్|గుర్తు)\s*(పెట్టు|చెయ్యి|చేయి|చెయ్యవా|చేయవా)?|gurtu( cheyi| chey)?/gi, " ")
+        .replace(/\b(today|tonight|tomorrow|morning|afternoon|evening|at night|in the|repu|ee roju|udayam|podduna|sayantram|ratri|madhyahnam)\b/gi, " ")
+        .replace(/ఈ రోజు|రేపు|ఎల్లుండి|ఉదయం|పొద్దున్న?|మధ్యాహ్నం|సాయంత్రం|రాత్రి/g, " ")
+        .replace(new RegExp("\\b(?:at|by|for) (?:half past |quarter (?:past|to) )?" + H.any + "(?::\\d\\d)?(?: " + M.any + ")?(?: ?(?:am|pm|o ?clock))?(?= |$)", "gi"), " ")
+        .replace(new RegExp("(^| )" + H.any + "(?::\\d\\d)?(?:న్నర|nnara)?(?: ?(?:గంట|gant)[^ ]*|కి|కు| ?(?:am|pm))(?: " + M.any + " ?(?:నిమిష|nimish)[^ ]*)?(?= |$)", "gi"), " ")
+        .replace(/\s+/g, " ").trim().replace(/^to /i, "");
+      return text ? JSON.stringify({ do: "reminder", text: text }) : null;
+    }
+    if (W.alarm.test(s)) return JSON.stringify({ do: "alarm" });
+    if (W.past.test(s)) return null;
+    if (W.torch.test(s) && (W.off.test(s) || W.on.test(s))) return JSON.stringify({ do: "torch", on: !W.off.test(s) });
+    if (W.open.test(s) && findApp(sentence)) return JSON.stringify({ do: "open", app: findApp(sentence).title });
+    if (W.call.test(s)) {
+      var m = said.match(/^(?:please )?(?:can you )?(?:make a call to|call to|call|phone|dial|ring up|ring)(?: my)? (.+)$/i) ||
+        said.match(/^(.+?)\s?(?:కి|కు|తో|ki|ku|tho)\s(?=.*(?:కాల్|ఫోన్|మాట్లాడ|call|phone|matlad))/i);
+      if (m && m[1].split(" ").length <= 3) return JSON.stringify({ do: "call", name: m[1].replace(/ (please|now|from .*)$/i, "") });
+    }
+    return null;
+  }
+
   function isYes(sentence) {
     return !isNo(sentence) && answers(sentence, /అవును|సరే|ఓకే|\b(yes|yeah|yep|ok|okay|sure|avunu|sare)\b/,
       /చెయ్యి|చేయి|పెట్టు|\b(do it|cheyi|chey|pettu)\b/);
@@ -301,7 +328,7 @@ var Rules = (function () {
     return { called: false, rest: words.join(" ") };
   }
 
-  return { clean: clean, wake: wake, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
+  return { clean: clean, wake: wake, guess: guess, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
     nameKey: nameKey, isYes: isYes, isNo: isNo };
 })();
 if (typeof module !== "undefined") module.exports = Rules;
