@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node brain/test_rules.mjs && node brain/test_guess.mjs && node brain/test_message.mjs && node web/test.mjs
-      - run: python3 shortcut/make.py web/Prasamsa.shortcut && git diff --exit-code --stat -- web/Prasamsa.shortcut && python3 shortcut/test.py web/Prasamsa.shortcut
+      - run: python3 shortcut/make.py shortcut/Prasamsa.plist && sha256sum -c shortcut/signed.sha256 && python3 shortcut/test.py shortcut/Prasamsa.plist
       - run: node web/build.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

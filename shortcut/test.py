@@ -1,5 +1,5 @@
 """Runs the finished shortcut file in a small copy of Apple's Shortcuts app and checks what each sentence does.
-python shortcut/test.py web/Prasamsa.shortcut
+python shortcut/test.py shortcut/Prasamsa.plist
 
 It cannot prove that the iPhone behaves the same way, only that the logic and the wiring are right.
 """

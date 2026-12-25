@@ -1,4 +1,8 @@
-"""Writes the Prasamsa shortcut: python shortcut/make.py web/Prasamsa.shortcut
+"""Writes the Prasamsa shortcut: python shortcut/make.py shortcut/Prasamsa.plist
+
+iPhones only open signed shortcuts. After every change, sign it again (free, no account) and save the fingerprints:
+curl --fail -H "Content-Type: application/octet-stream" --data-binary @shortcut/Prasamsa.plist -o web/Prasamsa-Voice.shortcut https://sign.shortcuty.app/api/v1/sign
+sha256sum -b shortcut/Prasamsa.plist web/Prasamsa-Voice.shortcut > shortcut/signed.sha256
 
 Say the phrase (iPhone Settings > Accessibility > Vocal Shortcuts), then the command. Everything runs in
 Apple's Shortcuts app on the phone: contacts, calls, apps, battery, volume, notes. Nothing is sent anywhere.
