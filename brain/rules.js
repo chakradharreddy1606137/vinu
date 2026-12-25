@@ -154,6 +154,64 @@ var Rules = (function () {
     ["aka", "akka", "sister", "sis"], ["ana", "anna", "anaya", "annayya", "brother", "bro"],
     ["celi", "chelli", "celelu"], ["tamudu", "thammudu"]].map(function (g) { return g.map(nameKey); });
 
+  // "message Ravi I am late", "open WhatsApp and type a message to mummy", "అమ్మకి లేట్ అవుతుంది అని మెసేజ్ పెట్టు".
+  // people: the saved names, needed to tell where the name ends and the message starts.
+  // Returns null, or {name, text, via, chat}. An empty name or text must be asked for; chat: only open the chat.
+  var WA = "(?:whats ?app|వాట్సాప్|వాట్సప్)", MSG = "(?:మెసేజ్|మెసేజి|message|msg|sms)", TO = "(?:కి|కు|ki|ku)",
+    DOIT = "(?:pettu|cheyi|cheyyi|chey|pampu|pampinchu|type|raayi|పెట్టు|చెయ్యి|చేయి|పంపు|పంపించు|టైప్|రాయి)";
+  function rx(source) { return new RegExp(source, "i"); }
+  function messageIn(sentence, people) {
+    var said = clean(sentence).replace(/^(?:(?:please|can you|could you|will you|just)\s+)+/i, ""), m, lead = false;
+    function known(name) { return name && matchContacts(name, people || []).length > 0; }
+    function tidy(text) {
+      return text.replace(rx("^\\s*(?:(?:on|in|through|via|using)\\s+)?" + WA + "\\s*(?:lo\\b|లో)?"), "").replace(rx("\\s+(?:on|in|through|via|using)\\s+" + WA + "[.!]*\\s*$"), "")
+        .replace(/^[\s,:.-]*(?:(?:saying|that says|and say|and tell (?:him|her|them)|telling (?:him|her|them)|that)(?=[\s,:]|$))?[\s,:-]*/i, "").replace(/\s+(?:అని|ani)[.!]*$/i, "").trim();
+    }
+    function made(name, text, more) {
+      name = String(name || "").replace(/^(?:(?:to|my|మా)\s+)+/i, "").replace(/[,.!?:]+/g, " ").replace(/\s+/g, " ").trim();
+      text = tidy(text || "");
+      var frame = text ? clean(sentence).replace(text, " ") : clean(sentence);
+      return { name: name, text: text, via: /\b(sms|imessage|text message)\b/i.test(frame) ? "sms" : "whatsapp", chat: !!more };
+    }
+    // The name is as many of the first words as match a saved person.
+    function split(rest, mustKnow) {
+      var words = rest.replace(/^(?:(?:to|for|my)\s+)+/i, "").trim().split(/\s+/).filter(Boolean), n, name;
+      for (n = Math.min(4, words.length); n > 0; n--) {
+        name = words.slice(0, n).join(" ").replace(/[,.!?:]+$/, "");
+        if (!/[,:]/.test(name) && known(name)) return made(name, words.slice(n).join(" "));
+      }
+      if (mustKnow) return null;
+      m = words.join(" ").match(/^(.{1,40}?)[\s,]+(?:saying|that says|and say|that)(?:[\s,:]+(.*))?$/i);
+      if (m && m[1].split(" ").length <= 3) return made(m[1], m[2]);
+      if (!words.length || rx("^(?:" + DOIT + "|on|in|saying|and)$").test(words[0])) return made("", "");
+      if (/^(from|came|is|was|has|have|vachindi|a|the|me|it)$/i.test(words[0])) return null;
+      return made(words[0], words.slice(1).join(" "));
+    }
+    if ((m = said.match(rx("^open (?:the |my )?(?:whats ?app )?chat (?:with|of) (.{1,40})$")) || said.match(/^open (.{1,40}?)(?:'s|’s)? chat$/i)) && known(m[1].replace(/[.!?]+$/, ""))) return made(m[1], "", true);
+    var inner = said.replace(rx("^(?:(?:open|launch|go to|on|in)\\s+)?" + WA + "(?:\\s*(?:లో|ఓపెన్ చేసి|తెరిచి)|\\s+(?:lo|open chesi))?[\\s,]+(?:(?:and|then)\\s+)*(?=\\S)"), "");
+    lead = inner !== said; said = inner;
+
+    if ((m = said.match(rx("^((?:type|send|write|drop|leave)\\s+)?((?:a|an|the|one|my|new|quick)\\s+)*(?:(?:whats ?app|text)\\s+)?(?:message|msg|sms)(?![a-z])(?:\\s+(?:on|in)\\s+" + WA + ")?(.*)$")))) {
+      if (!m[3].trim() && !m[1] && !lead) return null;
+      return split(m[3].replace(/^[\s,:]+/, ""));
+    }
+    if ((m = said.match(rx("^(?:type|write|say|send)\\s+(.+)\\s+to\\s+(.{1,40}?)(\\s+(?:on|in)\\s+" + WA + ")?[.!]*$"))) && known(m[2]) && (lead || m[3] || !/^send/i.test(said))) return made(m[2], m[1]);
+    if ((m = said.match(/^(?:text|tell|ping)\s+(.+)$/i))) {
+      m = split(m[1], true);
+      return m && (m.text || !/^tell/i.test(said)) ? m : null;
+    }
+    if (lead && (m = split(said, true))) return m;
+
+    // Telugu order: the person first, the action last.
+    if (/(?:ొద్దు|వద్దు|vaddu|oddu)[.!]*$/i.test(said)) return null;
+    var who = "((?:\\S+\\s){0,2}\\S+?)", person = "^" + who + "\\s?" + TO + "\\s+", inWa = "(?:" + WA + "\\s*(?:lo\\s|లో\\s)?\\s*)?";
+    if ((m = said.match(rx(person + inWa + "(?:(?:ఒక|oka)\\s+)?(?:" + MSG + "|" + WA + "(?=\\s+" + DOIT + "))(?:\\s+" + DOIT + "(?=[\\s,.!]|$))*[\\s,:.!]*(.*)$")))) {
+      if (/^(?:పెట్ట|చేశ|చేసా|పంపా|pett|ches|pamp)\S*$/i.test(m[2])) return null; // "I sent him a message"
+    } else if ((m = said.match(rx("^(.+?)\\s+(?:అని|ani)\\s+" + who + "\\s?" + TO + "\\s+" + inWa + MSG)))) m = [m[0], m[2], m[1]];
+    else m = said.match(rx(person + "(.+?)\\s+(?:అని|ani)\\s+(?:.*\\s)?(?:" + MSG + "|" + WA + ")")) || said.match(rx(person + "(.+?)\\s+" + MSG + "(?:\\s+" + DOIT + ")+[.!]*$"));
+    return m ? made(m[1], m[2]) : null;
+  }
+
   // Returns the positions in `contacts` that match, best first. Exact beats first-word beats part.
   function matchContacts(name, contacts) {
     var key = nameKey(name).replace(/(ki|ku|to)$/, function (end) { return / /.test(name) ? "" : end; }).trim();
@@ -172,6 +230,13 @@ var Rules = (function () {
     });
     var top = scored.reduce(function (a, b) { return Math.max(a, b[0]); }, 0);
     return scored.filter(function (x) { return x[0] === top; }).map(function (x) { return x[1]; });
+  }
+
+  // For a name nobody has: the saved people who sound closest, to offer as buttons. Never used to act.
+  function nearest(name, contacts, count) {
+    var key = nameKey(name);
+    return contacts.map(function (c, i) { return [Math.min.apply(null, nameKey(c).split(" ").map(function (w) { return distance(key, w) / Math.max(key.length, w.length, 1); })), i]; })
+      .sort(function (a, b) { return a[0] - b[0]; }).slice(0, count).map(function (x) { return x[1]; });
   }
 
   // Is this name, or its family word in the other language, in the user's own words?
@@ -216,7 +281,7 @@ var Rules = (function () {
   // Always returns {do, say, confirm, lang, ...}. do is one of
   // alarm, reminder, torch, open, call (the app acts) or ask, chat, unsupported (it only speaks).
   // english: true makes every answer English, whatever language was spoken.
-  function decide(sentence, reply, now, english) {
+  function decide(sentence, reply, now, english, people) {
     var s = norm(sentence), te = !english && /[\u0c00-\u0c7f]/.test(s), t = te ? TEXT.te : TEXT.en, lang = te ? "te" : "en";
     function out(kind, say, more) {
       var r = { do: kind, say: say, confirm: false, lang: lang };
@@ -229,6 +294,10 @@ var Rules = (function () {
     if (!got || typeof got !== "object") return out("chat", t.empty);
     var kind = got.do;
 
+    if (kind === "message") { // read again from the user's own words, never from a model
+      var note = messageIn(sentence, people);
+      return note ? out("message", "", note) : out("unsupported", t.cannot);
+    }
     // Alarm and reminder are easy to mix up; the user's own word settles it.
     if (kind === "reminder" && !W.remind.test(s) && W.alarm.test(s)) kind = "alarm";
     if (kind === "alarm" && !W.alarm.test(s) && W.remind.test(s)) kind = "reminder";
@@ -305,9 +374,10 @@ var Rules = (function () {
   }
   // The plain commands need no LLM: answer at once, and still work if the LLM cannot load.
   // Returns the same JSON text the LLM would give, or null when the sentence needs the LLM.
-  function guess(sentence) {
+  function guess(sentence, people) {
     var s = norm(sentence), said = clean(sentence).replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim(), text;
     if (/^ ?(who|what|why|how|when|where|did|does|is|are)\b/.test(s)) return null;
+    if (messageIn(sentence, people)) return JSON.stringify({ do: "message" }); // first: a message may hold any word, such as "call me"
     if (W.remind.test(s)) {
       text = said.replace(/^(please )?(can you )?(remind me|set a reminder|put a reminder|reminder)( to| that| for)?/i, " ")
         .replace(/(రిమైండర్|గుర్తు)\s*(పెట్టు|చెయ్యి|చేయి|చెయ్యవా|చేయవా)?|gurtu( cheyi| chey)?/gi, " ")
@@ -325,6 +395,7 @@ var Rules = (function () {
     if (W.open.test(s) && findApp(sentence)) return JSON.stringify({ do: "open", app: findApp(sentence).title });
     if (W.call.test(s)) {
       var m = said.match(/^(?:please )?(?:can you )?(?:make a call to|call to|call|phone|dial|ring up|ring)(?: my)? (.+)$/i) ||
+        said.match(/^(?:i (?:want|need|have|would like)|i d like|let me) (?:to )?(?:talk to|speak to|speak with|call|phone|ring)(?: my)? (?!you\b|u\b|some|any|him\b|her\b|them\b)(\S+)/i) ||
         said.match(/^(.+?)\s?(?:కి|కు|తో|ki|ku|tho)\s(?=.*(?:కాల్|ఫోన్|మాట్లాడ|call|phone|matlad))/i);
       if (m && m[1].split(" ").length <= 3) return JSON.stringify({ do: "call", name: m[1].replace(/ (please|now|from .*)$/i, "") });
     }
@@ -346,8 +417,10 @@ var Rules = (function () {
   function respell(sentence) {
     return clean(sentence).replace(/^(col|kol|cal|kal|caal|kaal|coll|cole|korl|cawl)(?= )/i, "call")
       .replace(/(^| )(col|kol|kaal|caal|coll)(?= (cheyi|chey|cheyyi|chesey|cheyandi)\b)/gi, "$1call")
-      .replace(/\b(what|whats|what s|wats|wat|watts)[' ]?s? ?(sap|sapp|app|ap|up)\b(?!\w)/gi, "whatsapp")
+      .replace(/\b(what|whats|what s|wats|wat|watts)[' ]?s? ?(sap|sapp|app|ap)\b(?!\w)/gi, "whatsapp")
+      .replace(/^((?:please )?(?:open|launch|on|in) |.* (?:on|in) (?=\S+ ?up$))(what|whats|wats|wat)[' ]?s? ?up\b/i, "$1whatsapp")
       .replace(/^(opened|opens|opening)(?= )/i, "open").replace(/^(played|plays)(?= )/i, "play")
+      .replace(/^((?:.* (?:and|then) )?)(?:typed|types|typing|tight)(?= (?:a |the )?message\b)/i, "$1type")
       .replace(/\b(you|u) (tube|tub|tyub)\b/gi, "youtube").replace(/\binsta gram\b/gi, "instagram")
       .replace(/\bto morrow\b/gi, "tomorrow").replace(/\b(tarch|torj|tortch|touch light)\b/gi, "torch").replace(/\bflash lite\b/gi, "flashlight");
   }
@@ -393,7 +466,7 @@ var Rules = (function () {
     return { called: false, rest: words.join(" ") };
   }
 
-  return { clean: clean, wake: wake, respell: respell, isEcho: isEcho, isStop: isStop, mayAct: mayAct, guess: guess, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts,
+  return { clean: clean, wake: wake, respell: respell, isEcho: isEcho, isStop: isStop, mayAct: mayAct, guess: guess, messageIn: messageIn, decide: decide, parseTime: parseTime, findApp: findApp, matchContacts: matchContacts, nearest: nearest,
     nameKey: nameKey, isYes: isYes, isNo: isNo };
 })();
 if (typeof module !== "undefined") module.exports = Rules;

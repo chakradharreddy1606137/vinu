@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node brain/test_rules.mjs && node brain/test_guess.mjs && node web/test.mjs
+      - run: node brain/test_rules.mjs && node brain/test_guess.mjs && node brain/test_message.mjs && node web/test.mjs
       - run: node web/build.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

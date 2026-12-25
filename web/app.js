@@ -45,7 +45,7 @@ async function heard(speech) {
     talk++; mouth.stop();
     if (R.isStop(w.rest)) return rest();
     for (let i = 0; busy && i < 40; i++) await new Promise((r) => setTimeout(r, 100));
-    if (w.called || waiting || text.trim().split(/\s+/).length > 1) await handle(R.respell(w.rest) || "hello");
+    if (w.called || waiting || text.trim().split(/\s+/).length > 1) await handle(meant(w) || "hello");
     return rest();
   }
   busy = true; status("Thinking…", "thinking");
@@ -53,7 +53,7 @@ async function heard(speech) {
   try {
     const t = performance.now(), text = await ears.hear(speech), w = R.wake(text);
     lastHeard = { seconds: speech.length / 16000, ms: Math.round(performance.now() - t) };
-    w.rest = R.respell(w.rest);
+    w.rest = meant(w);
     const answering = waiting && (R.isYes(w.rest) || R.isNo(w.rest));
     // Talk that is not meant for the app is dropped here: not shown, not kept.
     if (w.called || answering || at < openUntil) {
@@ -66,20 +66,32 @@ async function heard(speech) {
   rest();
 }
 
+// Said with the name: a new request, not the answer to an open question. Words of a message stay as they were heard.
+function meant(w) {
+  if (w.called && waiting?.need) forget();
+  return waiting?.need === "text" ? w.rest : R.respell(w.rest);
+}
+
 async function think(sentence) {
-  const now = new Date(), plain = R.guess(sentence);
+  const now = new Date(), names = getPeople().map((p) => p.name), plain = R.guess(sentence, names);
   if (!plain && !(brain.ready && R.mayAct(sentence))) return { do: "talk" };
   const json = plain || await brain.answer(sentence);
-  return R.decide(sentence, json, { hour: now.getHours(), minute: now.getMinutes() }, english());
+  return { ...R.decide(sentence, json, { hour: now.getHours(), minute: now.getMinutes() }, english(), names), plain: !!plain };
 }
 
 export async function handle(raw) {
-  const sentence = R.wake(raw).rest;
+  const w = R.wake(raw), sentence = w.rest;
   if (!sentence || busy) return;
+  if (w.called && waiting?.need) forget();
   busy = true; mouth.stop(); add(sentence, true); status("Thinking…", "thinking");
   try {
     if (waiting) {
       const asked = waiting;
+      if (asked.need) {
+        if (R.isNo(sentence) && sentence.split(/\s+/).length <= 2) return cancel();
+        waiting = null;
+        return message({ ...asked, need: null, [asked.need]: asked.need === "name" ? sentence.replace(/^(to|for)\s+/i, "").replace(/[.!?,]+$/, "") : sentence });
+      }
       if (R.isNo(sentence)) return cancel();
       if (R.isYes(sentence)) return act(asked);
       waiting = null;
@@ -89,7 +101,8 @@ export async function handle(raw) {
     if (unfinished && ["chat", "talk", "unsupported", "ask"].includes(d.do)) { full = R.clean(unfinished + " " + sentence); d = await think(full); } // "set an alarm" + "six in the morning"
     unfinished = d.do === "ask" ? full : null;
     if (d.do === "talk" || d.do === "chat" && !d.done && brain.ready) await converse(sentence);
-    else if (d.do === "call") askToCall(d);
+    else if (d.do === "call") call(d);
+    else if (d.do === "message") message(d);
     else if (d.confirm) ask(d, d.say);
     else act(d);
   } catch (e) { reply(e.message || "Something went wrong."); }
@@ -120,16 +133,31 @@ function ask(d, question) {
   wait(d);
   reply(question);
 }
-// The question names the person who will really be called.
-function askToCall(d) {
-  const people = getPeople(), found = R.matchContacts(d.name, people.map((p) => p.name)).map((i) => people[i]);
-  const te = d.lang === "te";
+function find(name) { const people = getPeople(); return R.matchContacts(name, people.map((p) => p.name)).map((i) => people[i]); }
+const choose = (d, found) => { card(...found.slice(0, 6).map((p) => goLink({ url: linkFor({ ...d, person: p }).url, label: `${p.name} ${p.phone}` }))); reply(d.lang === "te" ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose."); };
+
+// "Call mummy" calls. It only asks first if you want that, or if the LLM had to work out what you meant.
+function call(d) {
+  const found = find(d.name), te = d.lang === "te";
   if (!found.length) {
-    card(button("Add " + d.name, () => { openSettings(); $("pname").value = d.name; $("pphone").focus(); }));
+    const people = getPeople();
+    card(...R.nearest(d.name, people.map((p) => p.name), 3).map((i) => goLink({ url: linkFor({ ...d, person: people[i] }).url, label: "Call " + people[i].name })), addButton(d.name));
     reply(te ? `${d.name} నంబర్ నా దగ్గర లేదు.` : `I don't have a number for ${d.name}.`);
-  } else if (found.length === 1) { add(found[0].phone); ask({ ...d, person: found[0] }, te ? `${found[0].name} కి కాల్ చేయనా?` : `Call ${found[0].name}?`); }
-  else { card(...found.slice(0, 6).map((p) => goLink({ url: "tel:" + p.phone, label: `${p.name} ${p.phone}` }))); reply(te ? "ఎవరికి? ఒకరిని ఎంచుకోండి." : "Which one? Please choose."); }
+  } else if (found.length === 1 && d.plain && setting("askcall") !== "1") act({ ...d, person: found[0] });
+  else if (found.length === 1) { add(found[0].phone); ask({ ...d, person: found[0] }, te ? `${found[0].name} కి కాల్ చేయనా?` : `Call ${found[0].name}?`); }
+  else choose(d, found);
 }
+// Opens the chat with the words already typed. You press Send: iPhone lets no web page do that.
+function message(d) {
+  const te = d.lang === "te", question = (need, text) => { card(button(te ? "వద్దు" : "Cancel", cancel)); wait({ ...d, need }); reply(text); };
+  if (!d.name) return question("name", te ? "ఎవరికి?" : "Who is it for?");
+  const found = find(d.name), who = found.length === 1 ? found[0].name : d.name;
+  if (!d.text && !d.chat) return question("text", te ? `${who} కి ఏమి రాయాలి?` : `What should I type to ${who}?`);
+  if (/^[^A-Z]*$/.test(d.text)) d = { ...d, text: d.text.replace(/\bi\b/g, "I").replace(/^[a-z]/, (c) => c.toUpperCase()) }; // the speech engine writes no capitals
+  if (found.length > 1) return choose(d, found);
+  act({ ...d, person: found[0] });
+}
+const addButton = (name) => button("Add " + name, () => { openSettings(); $("pname").value = name; $("pphone").focus(); });
 function cancel() { const te = waiting?.lang === "te"; waiting = null; card(); reply(te ? "సరే, వదిలేశాను." : "Okay, cancelled."); }
 
 // A real link always stays on the screen: iPhone may refuse to leave the page unless you tap.
@@ -139,10 +167,13 @@ function act(d) {
   if (["ask", "chat", "unsupported"].includes(d.do)) { card(); return reply(d.say); }
   const link = linkFor(d);
   if (link.error) { card(); return reply(link.error); }
-  card(goLink(link));
+  const go = goLink(link), app = d.via === "sms" ? "Messages" : "WhatsApp";
+  card(go, ...(d.do === "message" && !d.person ? [addButton(d.name)] : []));
   openUntil = 0; // done: say the name again for the next thing
-  add(d.do === "call" ? "Calling " + d.person.name + "…" : d.confirm || d.do === "torch" ? link.label + "…" : d.say);
+  add(d.do === "call" ? "Calling " + d.person.name + "…"
+    : d.do === "message" ? (d.person ? `Opening ${app} for ${d.person.name}` : `I don't have a number for ${d.name}. Choose them in ${app}`) + (d.text ? ": " + d.text : ".") : d.confirm || d.do === "torch" ? link.label + "…" : d.say);
   window.dispatchEvent(new CustomEvent("prasamsa-go", { detail: link.url, cancelable: true })) && (location.href = link.url);
+  setTimeout(() => { if (!document.hidden && go.isConnected) add("If nothing opened, tap the button below."); }, 3000);
 }
 
 // ---- Microphone
@@ -206,6 +237,8 @@ $("vcf").onchange = async (e) => {
 $("type").onclick = () => { $("say").hidden = !$("say").hidden; if (!$("say").hidden) $("text").focus(); };
 $("speak").value = english() ? "english" : "same";
 $("speak").onchange = (e) => setting("speak", e.target.value);
+$("askcall").checked = setting("askcall") === "1";
+$("askcall").onchange = (e) => setting("askcall", e.target.checked ? "1" : "0");
 $("auto").checked = setting("auto") !== "0";
 $("auto").onchange = (e) => setting("auto", e.target.checked ? "1" : "0");
 

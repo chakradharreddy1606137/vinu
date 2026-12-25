@@ -20,6 +20,10 @@
 Say **"Prasamsa"** (ప్రశంస) and then what you want: "Prasamsa, call mummy", "ప్రశంస, open WhatsApp". You speak Telugu, English or a mix. Everything is worked out
 on the phone: no server, no account, no internet.
 
+Plain commands act at once and need no network: open an app, call a saved person, or open WhatsApp
+with a message already typed. The user presses Send, because iPhone lets no web page do that.
+The words and the person always come from what was said, never from the LLM.
+
 ## The whole picture
 
 ```

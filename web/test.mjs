@@ -40,6 +40,13 @@ assert.equal(linkFor({ do: "torch", on: false }).url, "shortcuts://run-shortcut?
 assert.equal(linkFor({ do: "play", site: "youtube", query: "పాట & x" }).url, "youtube://www.youtube.com/results?search_query=" + encodeURIComponent("పాట & x"));
 assert.equal(linkFor({ do: "call", person: { name: "Mom", phone: "+919876543210" } }).url, "tel:+919876543210");
 assert.ok(linkFor({ do: "chat" }).error);
+const note = (person, text, via = "whatsapp") => linkFor({ do: "message", person, text, via }).url;
+assert.equal(note({ name: "Mom", phone: "+919876543210" }, "50% off & more? #1"), "whatsapp://send?phone=919876543210&text=50%25%20off%20%26%20more%3F%20%231");
+assert.equal(note({ name: "Ravi", phone: "09876543210" }, "లేట్"), "whatsapp://send?phone=919876543210&text=" + encodeURIComponent("లేట్"));
+assert.equal(note({ name: "Ravi", phone: "9876543210" }, ""), "whatsapp://send?phone=919876543210");
+assert.equal(note(undefined, "hi"), "whatsapp://send?text=hi");
+assert.equal(note({ name: "Sam", phone: "+14155550123" }, "hi"), "whatsapp://send?phone=14155550123&text=hi");
+assert.equal(note({ name: "Mom", phone: "+919876543210" }, "a&b", "sms"), "sms:+919876543210&body=a%26b");
 
 assert.equal(cleanPhone("+91 98765-43210"), "+919876543210");
 assert.equal(cleanPhone("98765 43210;ext=12"), "9876543210");

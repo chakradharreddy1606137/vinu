@@ -14,6 +14,11 @@ export function linkFor(d, now = new Date()) {
     if (d.site === "music") return { url: "music://music.apple.com/in/search?term=" + q, label: "Play on Apple Music" };
     return { url: "youtube://www.youtube.com/results?search_query=" + q, label: "Play on YouTube" };
   }
+  if (d.do === "message") {
+    const text = encodeURIComponent(d.text.replace(/[\ud800-\udbff]$/, "")), to = d.person?.phone;
+    if (d.via === "sms") return { url: `sms:${to || ""}&body=${text}`, label: to ? "Message " + d.person.name : "Choose the person" };
+    return { url: "whatsapp://send?" + [to && "phone=" + waNumber(to), text && "text=" + text].filter(Boolean).join("&"), label: to ? "WhatsApp " + d.person.name : "Choose the person in WhatsApp" };
+  }
   if (d.do === "call") return { url: "tel:" + d.person.phone, label: "Call " + d.person.name };
   if (d.do === "torch") return { url: shortcut(d.on ? "Torch On" : "Torch Off"), label: d.on ? "Torch on" : "Torch off" };
   if (!d.time) return { error: "I can't do that one." };
@@ -31,6 +36,12 @@ export function linkFor(d, now = new Date()) {
 export function cleanPhone(raw) {
   const n = String(raw).split(/[;,xX#]/)[0].replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
   return /^\+?\d{3,15}$/.test(n) ? n : null;
+}
+// WhatsApp wants the country code and digits only. A 10-digit number is taken as Indian.
+export function waNumber(phone) {
+  const n = phone.replace(/^\+|^00/, "").replace(/\D/g, "");
+  if (phone[0] === "+") return n;
+  return /^0?[6-9]\d{9}$/.test(n) ? "91" + n.slice(-10) : n;
 }
 export function readVcf(text) {
   const people = [];
